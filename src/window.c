@@ -21,6 +21,7 @@ typedef struct {
   GtkWidget *forget;        /* its button that calls a copy off */
   guint      rebuild;       /* the window is about to be made again: or 0 */
   GPtrArray *disks;         /* of MdDisk, or NULL before the first reading */
+  GtkWidget *menu;          /* the one of the right button, open or not */
   gchar     *selected;      /* the name of a disk */
   gint64     selected_at;   /* the piece of it that is chosen, by the byte it
                              * begins at; -1: the disk as a whole */
@@ -413,6 +414,20 @@ update_views (Window *w)
 
 static void paste (Window *w);
 
+/* The menu of the right button belongs to a view, and has the mouse for itself
+ * while it is open. The view is made again when the disks are read: the menu
+ * is closed before, or no click would reach the window any more. */
+static void
+close_view_menu (Window *w)
+{
+  GtkWidget *menu = w->menu;
+
+  if (menu == NULL)
+    return;
+  gtk_menu_popdown (GTK_MENU (menu));
+  gtk_widget_destroy (menu);
+}
+
 static gboolean
 view_pressed (GtkWidget *view, GdkEventButton *event, gpointer data)
 {
@@ -462,10 +477,14 @@ view_pressed (GtkWidget *view, GdkEventButton *event, gpointer data)
       g_object_unref (whole);
       menu = gtk_menu_new_from_model (G_MENU_MODEL (model));
       gtk_menu_attach_to_widget (GTK_MENU (menu), view, NULL);
+      close_view_menu (w);
+      w->menu = menu;
+      g_object_add_weak_pointer (G_OBJECT (menu), (gpointer *) &w->menu);
       gtk_menu_popup_at_pointer (GTK_MENU (menu), (GdkEvent *) event);
       g_object_unref (model);
     }
-  return TRUE;
+  /* the press goes on to who waits for it: with it a drag begins */
+  return event->button == GDK_BUTTON_SECONDARY;
 }
 
 /* A disk dragged on another: copied, then pasted there. */
@@ -597,6 +616,7 @@ listed (gint status, gpointer data)
       GPtrArray *disks = md_disks_parse (md_run_output (run));
 
       /* The views read the old disks: they go before those do. */
+      close_view_menu (w);
       gtk_container_foreach (GTK_CONTAINER (w->list),
                              destroy_child, NULL);
       g_clear_pointer (&w->disks, g_ptr_array_unref);
@@ -2787,6 +2807,7 @@ build_again (gpointer data)
    * the window is closed, this is called off (on_destroy). */
   w->rebuild = 0;
   gtk_container_foreach (GTK_CONTAINER (w->header), close_menu, NULL);
+  close_view_menu (w);
   if ((old = gtk_bin_get_child (GTK_BIN (w->window))) != NULL)
     gtk_widget_destroy (old);
   gtk_container_foreach (GTK_CONTAINER (w->header), destroy_one, NULL);
@@ -2800,6 +2821,7 @@ on_destroy (GtkWidget *window, gpointer data)
 {
   Window *w = data;
 
+  close_view_menu (w);
   if (w->rebuild != 0)
     g_source_remove (w->rebuild);
   w->rebuild = 0;

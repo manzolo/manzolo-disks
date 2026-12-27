@@ -69,7 +69,7 @@ can be stopped.
 ## Install
 
 ```bash
-sudo apt install ./manzolo-disks_0.4.1_amd64.deb
+sudo apt install ./manzolo-disks_0.4.2_amd64.deb
 sudo apt install manzolo-disk-clone        # 2.12.0 or later
 ```
 
@@ -95,7 +95,10 @@ make deb-check    # installed and started in clean Debian 13 and Ubuntu 26.04
   as a person would, a picture saved at every step, in English and Italian.
 - All of them talk to `tests/fake-tool.sh` (and, to mount, to
   `tests/fake-udisks.sh`), a tool that only talks, of disks
-  that are nowhere: **no test reads or writes a disk**.
+  that are nowhere: **none of them reads or writes a disk**.
+- `tests/vm/`: the battery, with a real mouse, the real tool and disks that are
+  written for real, in virtual machines that are thrown away
+  ([what it tries](tests/vm/BATTERY.md)).
 - `tests/gui-drive.c` drives the same window from the command line with the
   real tool: for a virtual machine made for it, with disks to throw away.
 
