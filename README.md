@@ -31,6 +31,9 @@ filled for what is in use in it, the space of no partition left empty.
     for real (fast startup), for one.
   - *Every byte*: the whole disk, compared after.
 
+  A copy is only a choice until it is pasted: *Cancel copy*, or Esc, forgets
+  it.
+
   ![A disk pasted on a smaller one: who gives up space, and the disk as it will be](docs/paste-smaller.png)
 
 - **Copy and paste a partition.** Click on a partition, *Copy*; click on the
@@ -46,11 +49,15 @@ filled for what is in use in it, the space of no partition left empty.
   what is in it is not touched.
 - **Mount, unmount, disconnect.** A right click on a partition mounts it or
   unmounts it; on a disk, *Unmount and disconnect* unmounts all of it and
-  switches it off, for a USB disk to be unplugged. This is done by udisks, as
+  switches it off, for it to be unplugged: only a USB disk, not one that is
+  inside the computer. This is done by udisks, as
   the file manager does. A disk with something mounted is never changed:
   unmount first.
 - **Disk to image**: QCOW2, VHD, VMDK, VDI, RAW; only what is in use, or
   every byte.
+- **Partition to image**: the image of a small disk with that partition alone,
+  its identifiers kept. It opens where the image of a disk does; written back,
+  it takes a whole disk, not the free space of one.
 - **Image to disk**, a smaller one too if the partitions fit.
 - **Image to image**, in another format.
 
@@ -62,8 +69,8 @@ can be stopped.
 ## Install
 
 ```bash
-sudo apt install ./manzolo-disks_0.3.0_amd64.deb
-sudo apt install manzolo-disk-clone        # 2.11.0 or later
+sudo apt install ./manzolo-disks_0.4.0_amd64.deb
+sudo apt install manzolo-disk-clone        # 2.12.0 or later
 ```
 
 Reading and writing whole disks takes the rights of the administrator: the
@@ -94,7 +101,9 @@ make deb-check    # installed and started in clean Debian 13 and Ubuntu 26.04
 
 ## Languages
 
-English, and Italian (`po/it.po`). `MANZOLO_DISKS_LANGUAGE=en` forces one.
+English, and Italian (`po/it.po`): it is chosen in the menu at the top right,
+and remembered. Where none was chosen it is English, or the one that
+`MANZOLO_DISKS_LANGUAGE` tells (`it`).
 The words of the tool, in its questions and its answers, are English.
 
 ## License

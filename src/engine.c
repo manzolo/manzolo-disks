@@ -58,7 +58,8 @@ md_job_arguments (const MdJob *job)
   static const gchar *names[] = { "disk-to-disk", "disk-to-image",
                                   "image-to-disk", "image-to-image",
                                   "partition", "new-partition",
-                                  "delete-partition", "edit-partition" };
+                                  "delete-partition", "edit-partition",
+                                  "partition-to-image" };
   GPtrArray *args = g_ptr_array_new ();
   guint      i;
 
@@ -72,6 +73,7 @@ md_job_arguments (const MdJob *job)
         g_ptr_array_add (args, g_strdup ("--keep-ids"));
       break;
     case MD_DISK_TO_IMAGE:
+    case MD_PARTITION_TO_IMAGE:
       add (args, "--source", job->source);
       add (args, "--dir", job->dir);
       add (args, "--name", job->name);

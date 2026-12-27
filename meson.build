@@ -1,5 +1,5 @@
 project('manzolo-disks', 'c',
-  version: '0.3.0',
+  version: '0.4.0',
   license: 'MIT',
   meson_version: '>= 0.56',
   default_options: [
@@ -39,6 +39,7 @@ core = static_library('disks-core',
   'src/engine.c',
   'src/i18n.c',
   'src/model.c',
+  'src/settings.c',
   'src/window.c',
   dependencies: [gtk, libm],
   include_directories: include_directories('src'),
@@ -67,7 +68,7 @@ install_data('data' / app_id + '.policy',
 )
 
 # None of these needs a display, nor a disk.
-foreach name : ['model', 'engine']
+foreach name : ['model', 'engine', 'settings']
   test(name,
     executable('test-' + name, 'tests' / 'test-' + name + '.c',
       dependencies: core_dep,

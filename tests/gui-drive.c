@@ -24,6 +24,7 @@
  *   delete                      the partition that is chosen, deleted
  *   mount | unmount | eject     as the menu does
  *   image:DIR:NAME:FORMAT:smart|full     Disk to image
+ *   part-image:DIR:NAME:FORMAT           the partition chosen to an image
  *   write:FILE                  Image to disk (the disk that is chosen)
  *   convert:FILE:DIR:NAME:FORMAT         Image to image
  *   shot:NAME                   a picture of the window in OUTPUT_DIR/NAME.png
@@ -499,6 +500,13 @@ tick (gpointer data)
     {
       pending = g_strdupv (c);
       g_idle_add (activate_now, "to-image");
+    }
+  else if (strcmp (c[0], "part-image") == 0 && g_strv_length (c) >= 4)
+    {
+      pending = g_strdupv (c);
+      g_free (pending[0]);
+      pending[0] = g_strdup ("image");
+      g_idle_add (activate_now, "part-to-image");
     }
   else if (strcmp (c[0], "write") == 0)
     {

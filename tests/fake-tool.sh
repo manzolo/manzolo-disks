@@ -132,6 +132,12 @@ case $op in
     copy "Converting $source to $format..."
     ev message "Success" "The image is ready:\n\n$dir/$name"
     ;;
+  partition-to-image)
+    [ -d "$dir" ] || fail "Error" "No such folder: $dir"
+    ask "Confirm Cloning" "Clone the device?\n\nSource: $source\nDestination: $dir/$name\nFormat: $format\n\nMode: optimized"
+    copy "Cloning $source..."
+    ev message "Success" "The image is ready:\n\n$dir/$name"
+    ;;
   image-to-disk)
     ask "Final Confirmation" "EVERYTHING on $target will be destroyed.\n\nImage: $image\nTarget: $target\n\nGo on?"
     copy "Writing $image on $target..."

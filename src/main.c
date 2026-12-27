@@ -3,6 +3,7 @@
 #include <gtk/gtk.h>
 
 #include "i18n.h"
+#include "settings.h"
 #include "window.h"
 
 static void
@@ -17,21 +18,15 @@ activate (GtkApplication *app, gpointer data)
 int
 main (int argc, char **argv)
 {
-  const gchar        *asked = g_getenv ("MANZOLO_DISKS_LANGUAGE");
-  const gchar * const *names = g_get_language_names ();
-  GtkApplication     *app;
-  gint                status;
+  GtkApplication *app;
+  gint            status;
 
   if (argc == 2 && g_strcmp0 (argv[1], "--version") == 0)
     {
       g_print ("manzolo-disks %s\n", APP_VERSION);
       return 0;
     }
-  /* The language of the system, where there is a translation for it. */
-  if (asked == NULL && names != NULL && names[0] != NULL)
-    asked = names[0];
-  if (asked != NULL && g_str_has_prefix (asked, "it"))
-    md_language_set ("it");
+  md_language_set (md_settings_language ());
 
   /* Not one for the whole session: started as root, from a rescue system,
    * there is no session to ask. */

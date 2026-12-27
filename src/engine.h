@@ -14,7 +14,8 @@ typedef enum {
   MD_PARTITION,         /* a partition into the free space of a disk */
   MD_NEW_PARTITION,     /* a new one in the free space of a disk */
   MD_DELETE_PARTITION,
-  MD_EDIT_PARTITION     /* the label of its filesystem, its name */
+  MD_EDIT_PARTITION,    /* the label of its filesystem, its name */
+  MD_PARTITION_TO_IMAGE
 } MdOperation;
 
 /* One thing asked to the tool. */

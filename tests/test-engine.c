@@ -44,6 +44,15 @@ test_arguments (void)
                       "--name a.vhd --format vpc --full");
   md_job_free (job);
 
+  job = md_job_new (MD_PARTITION_TO_IMAGE);
+  job->source = g_strdup ("/dev/sda2");
+  job->dir = g_strdup ("/mnt/x");
+  job->name = g_strdup ("a.vhd");
+  job->format = g_strdup ("vpc");
+  arguments_are (job, "--batch partition-to-image --source /dev/sda2 --dir /mnt/x "
+                      "--name a.vhd --format vpc");
+  md_job_free (job);
+
   job = md_job_new (MD_IMAGE_TO_DISK);
   job->image = g_strdup ("/mnt/a.vhd");
   job->target = g_strdup ("/dev/sdb");

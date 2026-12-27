@@ -52,7 +52,7 @@ Architecture: $arch
 Maintainer: Manzolo <manzolo@libero.it>
 Installed-Size: $(du -sk --exclude=DEBIAN "$pkg" | cut -f1)
 Depends: $depends
-Recommends: manzolo-disk-clone (>= 2.11.0), pkexec | policykit-1, udisks2
+Recommends: manzolo-disk-clone (>= 2.12.0), pkexec | policykit-1, udisks2
 Section: admin
 Priority: optional
 Description: disks drawn as they are, to copy and to make images of

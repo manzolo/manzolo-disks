@@ -6,6 +6,7 @@
 
 #include "diskview.h"
 #include "i18n.h"
+#include "settings.h"
 #include "model.h"
 
 typedef struct _Flow Flow;
@@ -16,6 +17,8 @@ typedef struct {
   GtkWidget *status;        /* the line at the bottom */
   GtkWidget *stack;         /* "disks", "reading", "nothing" */
   GtkWidget *nothing_label;
+  GtkWidget *header;        /* the bar at the top */
+  GtkWidget *forget;        /* its button that calls a copy off */
   GPtrArray *disks;         /* of MdDisk, or NULL before the first reading */
   gchar     *selected;      /* the name of a disk */
   gint64     selected_at;   /* the piece of it that is chosen, by the byte it
@@ -86,6 +89,16 @@ static MdDisk *
 disk_named (Window *w, const gchar *name)
 {
   return md_disks_find (w->disks, name);
+}
+
+/* Nothing is copied any more. No disk is concerned: a copy is only a choice
+ * until it is pasted. */
+static void
+forget_copied (Window *w)
+{
+  g_clear_pointer (&w->copied, g_free);
+  g_clear_pointer (&w->copied_serial, g_free);
+  g_clear_pointer (&w->copied_part, g_free);
 }
 
 /* The disk that was copied whole, if it is still the one it was. */
@@ -272,6 +285,14 @@ update_view (gpointer widget, gpointer data)
 }
 
 /* What can be done depends on what is chosen: the rest is greyed. */
+/* Can it be unplugged? Only such a disk is switched off: one that is inside
+ * the computer would be gone until the next start. */
+static gboolean
+can_be_unplugged (const MdDisk *disk)
+{
+  return !disk->system && (disk->removable || g_strcmp0 (disk->bus, "usb") == 0);
+}
+
 static void
 update_actions (Window *w)
 {
@@ -284,7 +305,8 @@ update_actions (Window *w)
     { "copy", disk != NULL }, { "copy-disk", disk != NULL },
     { "paste", disk != NULL && copied },
     { "to-image", disk != NULL }, { "from-image", disk != NULL },
-    { "eject", disk != NULL && !disk->system },
+    { "eject", disk != NULL && can_be_unplugged (disk) },
+    { "forget", copied }, { "part-to-image", p != NULL },
     { "new-partition", disk != NULL && (!has_piece || p == NULL) },
     { "edit-partition", p != NULL }, { "delete-partition", p != NULL },
     { "mount", p != NULL && p->mount == NULL && p->type != NULL },
@@ -296,6 +318,7 @@ update_actions (Window *w)
     g_simple_action_set_enabled (
         G_SIMPLE_ACTION (g_action_map_lookup_action (G_ACTION_MAP (w->window), all[i].name)),
         all[i].enabled);
+  gtk_widget_set_visible (w->forget, copied);
 }
 
 /* What is chosen now, written down. */
@@ -411,6 +434,7 @@ view_pressed (GtkWidget *view, GdkEventButton *event, gpointer data)
       if (piece != NULL && piece->partition != NULL)
         {
           g_menu_append (part, _("Copy this partition"), "win.copy");
+          g_menu_append (part, _("Make an image of this partition…"), "win.part-to-image");
           g_menu_append (part, piece->partition->mount != NULL
                                    ? _("Unmount") : _("Mount"),
                          piece->partition->mount != NULL ? "win.unmount" : "win.mount");
@@ -427,8 +451,10 @@ view_pressed (GtkWidget *view, GdkEventButton *event, gpointer data)
         g_menu_append (whole, _("Paste on this disk…"), "win.paste");
       g_menu_append (whole, _("Make an image of this disk…"), "win.to-image");
       g_menu_append (whole, _("Write an image on this disk…"), "win.from-image");
-      if (!disk->system)
+      if (can_be_unplugged (disk))
         g_menu_append (whole, _("Unmount and disconnect this disk"), "win.eject");
+      if (copied_disk (w) != NULL || copied_partition (w, NULL) != NULL)
+        g_menu_append (model, _("Cancel the copy"), "win.forget");
       g_menu_append_section (model, NULL, G_MENU_MODEL (part));
       g_menu_append_section (model, NULL, G_MENU_MODEL (whole));
       g_object_unref (part);
@@ -552,11 +578,7 @@ show_disks (Window *w)
       w->selected_at = -1;
   }
   if (copied_disk (w) == NULL && copied_partition (w, NULL) == NULL)
-    {
-      g_clear_pointer (&w->copied, g_free);
-      g_clear_pointer (&w->copied_serial, g_free);
-      g_clear_pointer (&w->copied_part, g_free);
-    }
+    forget_copied (w);
   update_views (w);
 }
 
@@ -600,7 +622,7 @@ listed (gint status, gpointer data)
       g_clear_pointer (&w->after, g_free);
       show_disks (w);
       gtk_label_set_text (GTK_LABEL (w->nothing_label),
-                          _("The disks could not be read.\n\nIt takes the rights of the administrator, and manzolo-disk-clone 2.11.0 or later."));
+                          _("The disks could not be read.\n\nIt takes the rights of the administrator, and manzolo-disk-clone 2.12.0 or later."));
       gtk_stack_set_visible_child_name (GTK_STACK (w->stack), "nothing");
       set_status (w, _("The disks could not be read."));
     }
@@ -1044,6 +1066,15 @@ on_copy (GSimpleAction *action, GVariant *parameter, gpointer data)
   else
     say (w, GTK_MESSAGE_INFO, _("Free space has nothing to copy"),
          _("Click on a partition to copy it alone, or on the name of the disk to copy it whole."));
+}
+
+static void
+on_forget (GSimpleAction *action, GVariant *parameter, gpointer data)
+{
+  Window *w = state_of (data);
+
+  forget_copied (w);
+  update_views (w);
 }
 
 static void
@@ -1512,7 +1543,7 @@ paste_box (Window *w, MdDisk *source, MdDisk *target, const MdPlan *plan)
         /* the reason is in the words of the tool */
         text = g_strdup_printf (_("It does not fit. %s"), plan->reason);
       else if (fit == MD_FIT_SHRINK)
-        text = g_strdup (_("The tool could not be asked how the partitions can fit: it takes the rights of the administrator, and manzolo-disk-clone 2.11.0 or later."));
+        text = g_strdup (_("The tool could not be asked how the partitions can fit: it takes the rights of the administrator, and manzolo-disk-clone 2.12.0 or later."));
       else
         {
           gchar *least = md_size_text (md_disk_least (source));
@@ -1832,10 +1863,11 @@ on_eject (GSimpleAction *action, GVariant *parameter, gpointer data)
 
   if (md_window_is_busy (data) || disk == NULL)
     return;
-  if (disk->system)
+  if (!can_be_unplugged (disk))
     {
       say (w, GTK_MESSAGE_ERROR, _("That disk cannot be disconnected"),
-           _("The running system is on it."));
+           disk->system ? _("The running system is on it.")
+                        : _("It is inside the computer: only a USB disk is switched off."));
       return;
     }
   chore = chore_new (w);
@@ -2160,17 +2192,19 @@ row (GtkGrid *grid, gint at, const gchar *title, GtkWidget *widget)
 }
 
 /* The box that asks where a new image goes. `disk` for an image of a disk,
- * `image` for another image of an image. */
+ * `part` for one of that partition of it alone, `image` for another image of
+ * an image. */
 static void
-new_image (Window *w, const MdDisk *disk, const gchar *image)
+new_image (Window *w, const MdDisk *disk, const MdPartition *part, const gchar *image)
 {
   GtkWidget *dialog, *box, *grid, *folder, *name, *format, *smart = NULL, *full = NULL;
   GDateTime *now = g_date_time_new_now_local ();
   gchar     *stamp = g_date_time_format (now, "%Y%m%d_%H%M%S");
-  gchar     *suggested;
+  gchar     *suggested, *short_name = NULL;
   guint      i;
 
-  dialog = gtk_dialog_new_with_buttons (disk != NULL ? _("An image of a disk") : _("Another image of an image"),
+  dialog = gtk_dialog_new_with_buttons (part != NULL ? _("An image of a partition") :
+                                        disk != NULL ? _("An image of a disk") : _("Another image of an image"),
                                         GTK_WINDOW (w->window), GTK_DIALOG_MODAL,
                                         _("_Cancel"), GTK_RESPONSE_CANCEL,
                                         _("C_ontinue"), GTK_RESPONSE_OK, NULL);
@@ -2180,7 +2214,13 @@ new_image (Window *w, const MdDisk *disk, const gchar *image)
   gtk_box_set_spacing (GTK_BOX (box), 10);
 
   if (disk != NULL)
-    gtk_box_pack_start (GTK_BOX (box), md_disk_view_new (disk), FALSE, FALSE, 0);
+    {
+      GtkWidget *view = md_disk_view_new (disk);
+
+      if (part != NULL)
+        md_disk_view_set_copied_partition (view, part->name);
+      gtk_box_pack_start (GTK_BOX (box), view, FALSE, FALSE, 0);
+    }
   else
     {
       GtkWidget *label = gtk_label_new (image);
@@ -2215,13 +2255,32 @@ new_image (Window *w, const MdDisk *disk, const gchar *image)
   row (GTK_GRID (grid), 1, _("Folder"), folder);
 
   name = gtk_entry_new ();
-  suggested = g_strdup_printf ("%s_%s.qcow2", disk != NULL ? "clone" : "copy", stamp);
+  short_name = part != NULL ? g_path_get_basename (part->name) : NULL;
+  suggested = g_strdup_printf ("%s_%s.qcow2", part != NULL ? short_name :
+                               disk != NULL ? "clone" : "copy", stamp);
+  g_free (short_name);
   gtk_entry_set_text (GTK_ENTRY (name), suggested);
   gtk_entry_set_activates_default (GTK_ENTRY (name), TRUE);
   row (GTK_GRID (grid), 2, _("Name"), name);
   g_signal_connect (format, "changed", G_CALLBACK (format_changed), name);
 
-  if (disk != NULL)
+  if (part != NULL)
+    {
+      gchar     *size = md_size_text (part->size);
+      gchar     *text = g_strdup_printf (
+          _("The image is a small disk with a partition table and %s alone (%s), with its identifiers. "
+            "Of ext and NTFS only what is in use is read. It can be written on a disk, which it takes for itself."),
+          part->name, size);
+      GtkWidget *label = gtk_label_new (text);
+
+      gtk_label_set_xalign (GTK_LABEL (label), 0);
+      gtk_label_set_line_wrap (GTK_LABEL (label), TRUE);
+      gtk_label_set_max_width_chars (GTK_LABEL (label), 60);
+      gtk_box_pack_start (GTK_BOX (box), label, FALSE, FALSE, 0);
+      g_free (text);
+      g_free (size);
+    }
+  else if (disk != NULL)
     {
       gchar *used = md_size_text (md_disk_used (disk));
       gchar *size = md_size_text (disk->size);
@@ -2242,10 +2301,12 @@ new_image (Window *w, const MdDisk *disk, const gchar *image)
 
   if (gtk_dialog_run (GTK_DIALOG (dialog)) == GTK_RESPONSE_OK)
     {
-      MdJob *job = md_job_new (disk != NULL ? MD_DISK_TO_IMAGE : MD_IMAGE_TO_IMAGE);
+      MdJob *job = md_job_new (part != NULL ? MD_PARTITION_TO_IMAGE :
+                                  disk != NULL ? MD_DISK_TO_IMAGE : MD_IMAGE_TO_IMAGE);
       gint   active = gtk_combo_box_get_active (GTK_COMBO_BOX (format));
 
-      job->source = disk != NULL ? g_strdup (disk->name) : NULL;
+      job->source = part != NULL ? g_strdup (part->name) :
+                    disk != NULL ? g_strdup (disk->name) : NULL;
       job->image = g_strdup (image);
       job->dir = gtk_file_chooser_get_filename (GTK_FILE_CHOOSER (folder));
       job->name = g_strdup (gtk_entry_get_text (GTK_ENTRY (name)));
@@ -2300,7 +2361,28 @@ on_to_image (GSimpleAction *action, GVariant *parameter, gpointer data)
   MdDisk *disk = chosen_disk (w, _("Click on the disk to make an image of."));
 
   if (disk != NULL)
-    new_image (w, disk, NULL);
+    new_image (w, disk, NULL, NULL);
+}
+
+static void
+on_part_to_image (GSimpleAction *action, GVariant *parameter, gpointer data)
+{
+  Window            *w = state_of (data);
+  MdDisk            *disk;
+  const MdPartition *p = chosen_partition (w, &disk);
+
+  if (p == NULL)
+    return;
+  if (p->mount != NULL)
+    {
+      gchar *text = g_strdup_printf (_("%s is mounted on %s, and would change while it is copied. Unmount it first."),
+                                     p->name, p->mount);
+
+      say (w, GTK_MESSAGE_ERROR, _("That partition is in use"), text);
+      g_free (text);
+      return;
+    }
+  new_image (w, disk, p, NULL);
 }
 
 static void
@@ -2336,7 +2418,7 @@ on_convert (GSimpleAction *action, GVariant *parameter, gpointer data)
   gchar  *image = choose_image (w, _("The image to make another of"));
 
   if (image != NULL)
-    new_image (w, NULL, image);
+    new_image (w, NULL, NULL, image);
   g_free (image);
 }
 
@@ -2396,6 +2478,7 @@ on_action (GSimpleAction *action, GVariant *parameter, gpointer data)
     { "new-partition", on_new_partition }, { "delete-partition", on_delete_partition },
     { "edit-partition", on_edit_partition }, { "to-image", on_to_image },
     { "from-image", on_from_image }, { "convert", on_convert },
+    { "forget", on_forget }, { "part-to-image", on_part_to_image },
   };
   const gchar *name = g_action_get_name (G_ACTION (action));
   guint        i;
@@ -2536,50 +2619,19 @@ legend (void)
   return box;
 }
 
-GtkWidget *
-md_window_new (GtkApplication *app)
+/* Everything in the window that has words in it: made again when the
+ * language changes. */
+static void
+build (Window *w)
 {
-  static const GActionEntry actions[] = {
-    { "refresh", on_refresh }, { "copy", on_action }, { "copy-disk", on_action },
-    { "paste", on_action }, { "mount", on_action }, { "unmount", on_action },
-    { "eject", on_action }, { "new-partition", on_action },
-    { "delete-partition", on_action },
-    { "edit-partition", on_action },
-    { "to-image", on_action }, { "from-image", on_action },
-    { "convert", on_action }, { "about", on_about },
-  };
-  static const struct { const gchar *action; const gchar *accels[3]; } keys[] = {
-    { "win.refresh", { "F5", "<Primary>r", NULL } },
-    { "win.copy", { "<Primary>c", NULL } },
-    { "win.paste", { "<Primary>v", NULL } },
-    { "win.to-image", { "<Primary>s", NULL } },
-    { "win.from-image", { "<Primary>o", NULL } },
-  };
-  Window     *w = g_new0 (Window, 1);
-  GtkWidget  *box, *header, *scrolled, *bottom, *reading, *spinner, *label;
-  guint       i;
-
-  w->window = gtk_application_window_new (app);
-  w->selected_at = -1;
-  g_object_set_data_full (G_OBJECT (w->window), "md-window", w, window_free);
-  g_signal_connect (w->window, "delete-event", G_CALLBACK (on_close), w);
-  gtk_window_set_title (GTK_WINDOW (w->window), "Manzolo Disks");
-  gtk_window_set_icon_name (GTK_WINDOW (w->window), APP_ID);
-  gtk_window_set_default_size (GTK_WINDOW (w->window), 980, 640);
-  g_action_map_add_action_entries (G_ACTION_MAP (w->window), actions,
-                                   G_N_ELEMENTS (actions), w->window);
-  for (i = 0; i < G_N_ELEMENTS (keys); i++)
-    gtk_application_set_accels_for_action (app, keys[i].action, keys[i].accels);
+  GtkWidget *header = w->header;
+  GtkWidget *box, *scrolled, *bottom, *reading, *spinner, *label;
 
   box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   gtk_container_add (GTK_CONTAINER (w->window), box);
 
   /* The bar at the top is the title of the window: what is done most as
    * buttons, the rest in three menus by what it is about. */
-  header = gtk_header_bar_new ();
-  gtk_header_bar_set_show_close_button (GTK_HEADER_BAR (header), TRUE);
-  gtk_header_bar_set_title (GTK_HEADER_BAR (header), "Manzolo Disks");
-  gtk_window_set_titlebar (GTK_WINDOW (w->window), header);
   {
     GtkWidget *pair = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
     GMenu     *menu, *section;
@@ -2593,6 +2645,13 @@ md_window_new (GtkApplication *app)
                         bar_button ("edit-paste-symbolic", _("Paste"),
                                     _("Put what was copied on the disk that is chosen (Ctrl+V)"),
                                     "win.paste"), FALSE, FALSE, 0);
+    w->forget = bar_button ("edit-clear-symbolic", _("Cancel copy"),
+                            _("Forget what was copied: nothing was written yet (Esc)"),
+                            "win.forget");
+    gtk_widget_set_name (w->forget, "md-forget");
+    gtk_widget_set_no_show_all (w->forget, TRUE);
+    gtk_widget_show_all (gtk_bin_get_child (GTK_BIN (w->forget)));
+    gtk_box_pack_start (GTK_BOX (pair), w->forget, FALSE, FALSE, 0);
     gtk_header_bar_pack_start (GTK_HEADER_BAR (header), pair);
 
     menu = g_menu_new ();
@@ -2600,6 +2659,7 @@ md_window_new (GtkApplication *app)
     g_menu_append (section, _("New, in the free space…"), "win.new-partition");
     g_menu_append (section, _("Change label and name…"), "win.edit-partition");
     g_menu_append (section, _("Delete…"), "win.delete-partition");
+    g_menu_append (section, _("Make an image of it…"), "win.part-to-image");
     g_menu_append_section (menu, NULL, G_MENU_MODEL (section));
     g_object_unref (section);
     section = g_menu_new ();
@@ -2633,7 +2693,15 @@ md_window_new (GtkApplication *app)
 
     menu = g_menu_new ();
     g_menu_append (menu, _("Image to image…"), "win.convert");
-    g_menu_append (menu, _("About"), "win.about");
+    section = g_menu_new ();
+    g_menu_append (section, "English", "win.language::en");
+    g_menu_append (section, "Italiano", "win.language::it");
+    g_menu_append_section (menu, _("Language"), G_MENU_MODEL (section));
+    g_object_unref (section);
+    section = g_menu_new ();
+    g_menu_append (section, _("About"), "win.about");
+    g_menu_append_section (menu, NULL, G_MENU_MODEL (section));
+    g_object_unref (section);
     gtk_header_bar_pack_end (GTK_HEADER_BAR (header),
                              bar_menu ("md-menu-more", "open-menu-symbolic", NULL, _("More"), menu));
     gtk_header_bar_pack_end (GTK_HEADER_BAR (header),
@@ -2682,6 +2750,117 @@ md_window_new (GtkApplication *app)
 
   gtk_widget_show_all (box);
   gtk_widget_show_all (header);
+}
+
+static void
+destroy_one (GtkWidget *widget, gpointer data)
+{
+  gtk_widget_destroy (widget);
+}
+
+static gboolean
+build_again (gpointer data)
+{
+  GtkWidget *window = data;
+  Window    *w;
+  GtkWidget *old;
+
+  /* the window may have been closed meanwhile */
+  if (!gtk_widget_in_destruction (window) && !md_window_is_busy (window) &&
+      (w = state_of (window)) != NULL && w->header != NULL)
+    {
+      if ((old = gtk_bin_get_child (GTK_BIN (window))) != NULL)
+        gtk_widget_destroy (old);
+      gtk_container_foreach (GTK_CONTAINER (w->header), destroy_one, NULL);
+      build (w);
+      md_window_refresh (window);
+    }
+  g_object_unref (window);
+  return G_SOURCE_REMOVE;
+}
+
+static void
+on_language (GSimpleAction *action, GVariant *value, gpointer data)
+{
+  Window      *w = state_of (data);
+  const gchar *language = g_variant_get_string (value, NULL);
+
+  if (md_window_is_busy (data) || strcmp (language, md_language_get ()) == 0)
+    return;
+  md_language_set (language);
+  g_simple_action_set_state (action, value);
+  if (!md_settings_keep_language (language))
+    {
+      g_free (w->after);
+      w->after = g_strdup (_("The language could not be written in the settings: it is for this time only."));
+    }
+  /* not now: the menu this was chosen from is one of the things made again */
+  g_idle_add (build_again, g_object_ref (data));
+}
+
+/* Esc calls a copy off, unless a menu is open: it closes that. */
+static gboolean
+on_key (GtkWidget *window, GdkEventKey *event, gpointer data)
+{
+  GtkWidget *focus = gtk_window_get_focus (GTK_WINDOW (window));
+  GAction   *forget = g_action_map_lookup_action (G_ACTION_MAP (window), "forget");
+
+  if (event->keyval != GDK_KEY_Escape || !g_action_get_enabled (forget) ||
+      (focus != NULL && gtk_widget_get_ancestor (focus, GTK_TYPE_POPOVER) != NULL))
+    return FALSE;
+  g_action_activate (forget, NULL);
+  return TRUE;
+}
+
+GtkWidget *
+md_window_new (GtkApplication *app)
+{
+  static const GActionEntry actions[] = {
+    { "refresh", on_refresh }, { "copy", on_action }, { "copy-disk", on_action },
+    { "paste", on_action }, { "mount", on_action }, { "unmount", on_action },
+    { "eject", on_action }, { "new-partition", on_action },
+    { "delete-partition", on_action },
+    { "edit-partition", on_action },
+    { "to-image", on_action }, { "from-image", on_action },
+    { "convert", on_action }, { "about", on_about },
+    { "forget", on_action }, { "part-to-image", on_action },
+  };
+  static const struct { const gchar *action; const gchar *accels[3]; } keys[] = {
+    { "win.refresh", { "F5", "<Primary>r", NULL } },
+    { "win.copy", { "<Primary>c", NULL } },
+    { "win.paste", { "<Primary>v", NULL } },
+    { "win.to-image", { "<Primary>s", NULL } },
+    { "win.from-image", { "<Primary>o", NULL } },
+  };
+  Window     *w = g_new0 (Window, 1);
+  guint       i;
+
+  w->window = gtk_application_window_new (app);
+  w->selected_at = -1;
+  g_object_set_data_full (G_OBJECT (w->window), "md-window", w, window_free);
+  g_signal_connect (w->window, "delete-event", G_CALLBACK (on_close), w);
+  gtk_window_set_title (GTK_WINDOW (w->window), "Manzolo Disks");
+  gtk_window_set_icon_name (GTK_WINDOW (w->window), APP_ID);
+  gtk_window_set_default_size (GTK_WINDOW (w->window), 980, 640);
+  g_action_map_add_action_entries (G_ACTION_MAP (w->window), actions,
+                                   G_N_ELEMENTS (actions), w->window);
+  for (i = 0; i < G_N_ELEMENTS (keys); i++)
+    gtk_application_set_accels_for_action (app, keys[i].action, keys[i].accels);
+
+  {
+    GSimpleAction *language = g_simple_action_new_stateful (
+        "language", G_VARIANT_TYPE_STRING, g_variant_new_string (md_language_get ()));
+
+    g_signal_connect (language, "activate", G_CALLBACK (on_language), w->window);
+    g_action_map_add_action (G_ACTION_MAP (w->window), G_ACTION (language));
+    g_object_unref (language);
+  }
+  g_signal_connect (w->window, "key-press-event", G_CALLBACK (on_key), w);
+  w->header = gtk_header_bar_new ();
+  gtk_header_bar_set_show_close_button (GTK_HEADER_BAR (w->header), TRUE);
+  gtk_header_bar_set_title (GTK_HEADER_BAR (w->header), "Manzolo Disks");
+  gtk_window_set_titlebar (GTK_WINDOW (w->window), w->header);
+  build (w);
   md_window_refresh (w->window);
   return w->window;
 }

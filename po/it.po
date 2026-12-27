@@ -78,8 +78,8 @@ msgstr "Scrivi un'immagine su questo disco…"
 msgid "No disk was found."
 msgstr "Nessun disco trovato."
 
-msgid "The disks could not be read.\n\nIt takes the rights of the administrator, and manzolo-disk-clone 2.11.0 or later."
-msgstr "Non è stato possibile leggere i dischi.\n\nServono i diritti di amministratore e manzolo-disk-clone 2.11.0 o successivo."
+msgid "The disks could not be read.\n\nIt takes the rights of the administrator, and manzolo-disk-clone 2.12.0 or later."
+msgstr "Non è stato possibile leggere i dischi.\n\nServono i diritti di amministratore e manzolo-disk-clone 2.12.0 o successivo."
 
 msgid "The disks could not be read."
 msgstr "Non è stato possibile leggere i dischi."
@@ -522,11 +522,44 @@ msgstr "Si legge solo quello che è in uso, quindi è più veloce. Nomi e identi
 msgid "It does not fit. %s"
 msgstr "Non ci sta. %s"
 
-msgid "The tool could not be asked how the partitions can fit: it takes the rights of the administrator, and manzolo-disk-clone 2.11.0 or later."
-msgstr "Non è stato possibile chiedere allo strumento come far stare le partizioni: servono i diritti di amministratore e manzolo-disk-clone 2.11.0 o successivo."
+msgid "The tool could not be asked how the partitions can fit: it takes the rights of the administrator, and manzolo-disk-clone 2.12.0 or later."
+msgstr "Non è stato possibile chiedere allo strumento come far stare le partizioni: servono i diritti di amministratore e manzolo-disk-clone 2.12.0 o successivo."
 
 msgid "It does not fit: even with the partitions made as small as what they hold, about %s are needed, and this disk has %s."
 msgstr "Non ci sta: anche con le partizioni ristrette a quello che contengono servono circa %s, e questo disco ha %s."
 
 msgid "Measuring how small the partitions can be made…"
 msgstr "Misuro di quanto si possono restringere le partizioni…"
+
+msgid "Cancel the copy"
+msgstr "Annulla la copia"
+
+msgid "Cancel copy"
+msgstr "Annulla copia"
+
+msgid "Forget what was copied: nothing was written yet (Esc)"
+msgstr "Dimentica quello che è stato copiato: non è ancora stato scritto niente (Esc)"
+
+msgid "Make an image of this partition…"
+msgstr "Fai un'immagine di questa partizione…"
+
+msgid "An image of a partition"
+msgstr "Un'immagine di una partizione"
+
+msgid "It is inside the computer: only a USB disk is switched off."
+msgstr "È dentro il computer: si spegne solo un disco USB."
+
+msgid "The image is a small disk with a partition table and %s alone (%s), with its identifiers. Of ext and NTFS only what is in use is read. It can be written on a disk, which it takes for itself."
+msgstr "L'immagine è un piccolo disco con la tabella delle partizioni e la sola %s (%s), con i suoi identificativi. Di ext e NTFS si legge solo quello che è in uso. Si può scrivere su un disco, che occupa per intero."
+
+msgid "%s is mounted on %s, and would change while it is copied. Unmount it first."
+msgstr "%s è montata su %s, e cambierebbe mentre viene copiata. Prima smontala."
+
+msgid "That partition is in use"
+msgstr "Quella partizione è in uso"
+
+msgid "Language"
+msgstr "Lingua"
+
+msgid "The language could not be written in the settings: it is for this time only."
+msgstr "Non è stato possibile scrivere la lingua nelle impostazioni: vale solo per questa volta."
