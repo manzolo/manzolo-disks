@@ -33,6 +33,7 @@
  *
  * It prints "DISABLED <action>" (greyed in the menu), "WAS <label> | <name>"
  * (what the box of a change showed), "QUESTION <text>", "MESSAGE <title> | <text>", "NO-SUCH-PIECE",
+ * "FIT <text>" / "FIT-REFUSED <text>" (what the box of the paste says of a smaller disk),
  * "PASTE-REFUSED"
  * (the box of the paste has nothing to continue with) on one line each.
  */
@@ -366,6 +367,11 @@ answer_boxes (void)
       name = g_strdup_printf ("%02u-paste", ++picture);
       shot (box, name);
       g_free (name);
+      /* what the box says of a disk that is smaller */
+      if (named (box, "md-fit-note") != NULL)
+        g_print ("FIT %s\n", gtk_label_get_text (GTK_LABEL (named (box, "md-fit-note"))));
+      if (named (box, "md-fit-refused") != NULL)
+        g_print ("FIT-REFUSED %s\n", gtk_label_get_text (GTK_LABEL (named (box, "md-fit-refused"))));
       if (!gtk_widget_get_sensitive (go) || !gtk_widget_get_sensitive (wanted))
         {
           g_print ("PASTE-REFUSED\n");
@@ -449,10 +455,17 @@ tick (gpointer data)
         {
           /* a name of a device has no ":" in it, a piece of NVMe neither */
           if (!md_window_select_piece (window, c[1], c[2]))
-            g_print ("NO-SUCH-PIECE %s %s\n", c[1], c[2]);
+            {
+              /* what comes next would be done on what was chosen before */
+              g_print ("NO-SUCH-PIECE %s %s\n", c[1], c[2]);
+              exit (1);
+            }
         }
       else if (!md_window_select (window, c[1]))
-        g_print ("NO-SUCH-DISK %s\n", c[1]);
+        {
+          g_print ("NO-SUCH-DISK %s\n", c[1]);
+          exit (1);
+        }
     }
   else if (strcmp (c[0], "copy") == 0)
     g_idle_add (activate_now, "copy");

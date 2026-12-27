@@ -85,6 +85,14 @@ test_used_unknown (void)
   g_assert_cmpuint (md_disk_used (d), ==, 200000000);
   g_assert_cmpuint (md_disk_end (d), ==, 500000000);
   g_ptr_array_unref (disks);
+
+  /* A large filesystem of which nothing is known: the tool can measure it,
+   * so a smaller disk is not a no from here. */
+  disks = md_disks_parse (
+      "disk\t/dev/sda\t100000000000\t512\tgpt\tno\t0\t0\t-\tS1\t-\n"
+      "part\t/dev/sda1\t/dev/sda\t1\t1048576\t90000000000\tntfs\t-\t-\t-\t-\n");
+  g_assert_cmpint (md_fit (g_ptr_array_index (disks, 0), 50000000000ULL), ==, MD_FIT_SHRINK);
+  g_ptr_array_unref (disks);
 }
 
 static void

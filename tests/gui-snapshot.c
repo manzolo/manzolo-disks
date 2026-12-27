@@ -746,9 +746,35 @@ tick (gpointer data)
       if (close_message (NULL, _("Done"), "is now on /dev/sda"))
         next ();
       break;
-    case 66:
+    case 66:    /* another disk comes under the name of the one that was chosen */
       if (!idle ())
         break;
+      CHECK (md_window_select_piece (window, "/dev/sdb", "/dev/sdb3"));
+      CHECK (g_action_get_enabled (g_action_map_lookup_action (G_ACTION_MAP (window), "delete-partition")));
+      g_setenv ("FAKE_SWAP", "S9ANOTHER050", TRUE);
+      md_window_refresh (window);
+      next ();
+      break;
+    case 67:
+      if (!idle () || ticks_in_step < 3)
+        break;
+      /* it is not the disk that was chosen: nothing is chosen any more */
+      CHECK (md_window_selected (window) == NULL);
+      CHECK (!g_action_get_enabled (g_action_map_lookup_action (G_ACTION_MAP (window), "delete-partition")));
+      /* the disks cannot be read any more: nothing of what was known is acted on */
+      CHECK (md_window_select_piece (window, "/dev/sdb", "/dev/sdb3"));
+      g_setenv ("FAKE_FAIL", "list", TRUE);
+      md_window_refresh (window);
+      next ();
+      break;
+    case 68:
+      if (!idle () || ticks_in_step < 3)
+        break;
+      CHECK (md_window_selected (window) == NULL);
+      CHECK (!md_window_select (window, "/dev/sdb"));
+      CHECK (!g_action_get_enabled (g_action_map_lookup_action (G_ACTION_MAP (window), "delete-partition")));
+      CHECK (!g_action_get_enabled (g_action_map_lookup_action (G_ACTION_MAP (window), "paste")));
+      g_unsetenv ("FAKE_FAIL");
       g_application_quit (G_APPLICATION (app));
       return G_SOURCE_REMOVE;
     }

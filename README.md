@@ -4,6 +4,15 @@ Disks drawn as they are, to copy and to make images of. A window in C and
 GTK3 in front of [manzolo-disk-clone](https://github.com/manzolo/BashCollection/tree/main/disk/disk-cloner),
 which does the work.
 
+> **A personal tool, as is.** I wrote it for myself and my own computers. It
+> writes on disks: a wrong click, or a fault of mine in the code, can destroy
+> what is on them. It is tried on the machines and the cases I have, not on
+> yours, and it may well have problems. If you use it, have a backup first
+> and read every question before you answer it. MIT license: no warranty of
+> any kind, and no liability for what is lost (see [LICENSE](LICENSE)).
+
+![The disks, one copied and the others saying what a paste would do](docs/disks.png)
+
 Every disk is a bar: its partitions by where they are and how large, each
 filled for what is in use in it, the space of no partition left empty.
 
@@ -21,6 +30,9 @@ filled for what is in use in it, the space of no partition left empty.
     it cannot be done the reason is told: a Windows that was not shut down
     for real (fast startup), for one.
   - *Every byte*: the whole disk, compared after.
+
+  ![A disk pasted on a smaller one: who gives up space, and the disk as it will be](docs/paste-smaller.png)
+
 - **Copy and paste a partition.** Click on a partition, *Copy*; click on the
   free space of a disk (the same one too), *Paste*; or drag it there. A new
   partition of the same kind and name is made in that space, of the same size
@@ -87,4 +99,6 @@ The words of the tool, in its questions and its answers, are English.
 
 ## License
 
-MIT.
+MIT, see [LICENSE](LICENSE). The software is provided "as is", without
+warranty of any kind: it is a personal project, made for my own use, and
+whoever uses it does so at their own risk.

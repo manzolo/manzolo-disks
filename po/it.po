@@ -192,8 +192,11 @@ msgstr "VMDK — VMware"
 msgid "VDI — VirtualBox"
 msgstr "VDI — VirtualBox"
 
-msgid "RAW — every byte, no format"
-msgstr "RAW — ogni byte, nessun formato"
+msgid "RAW — a plain image, no format"
+msgstr "RAW — immagine semplice, nessun formato"
+
+msgid "A work is going on: wait for its end, or stop it."
+msgstr "C'è un lavoro in corso: aspetta che finisca, oppure fermalo."
 
 msgid "An image of a disk"
 msgstr "L'immagine di un disco"

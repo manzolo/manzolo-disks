@@ -10,6 +10,7 @@
 #                of the stick is mounted ("mounted"), and that the stick was
 #                disconnected ("gone")
 #   FAKE_FAIL    "list": the disks cannot be read; "copy": a copy fails
+#   FAKE_SWAP    the serial number of /dev/sdb: another disk under that name
 set -u
 G=$((1000 * 1000 * 1000)) M=$((1024 * 1024))
 ev() { local IFS=$'\t'; printf '@@\t%s\n' "$*"; }
@@ -24,7 +25,8 @@ list() {
   p disk /dev/sda $((250 * G)) 512 gpt no 0 0 sata S2EXAMPLE250 "Borea SSD 250"
   p part /dev/sda1 /dev/sda 1 $M $((512 * M)) vfat $((6 * M)) - "EFI System" -
   p part /dev/sda2 /dev/sda 2 $((513 * M)) $((31 * G)) ext4 $((16 * G)) - "Linux filesystem" ROOT "root of Borea"
-  p disk /dev/sdb $((50 * G)) 512 gpt no 0 0 sata S3EXAMPLE050 "Zefiro SSD 50"
+  # FAKE_SWAP: under the name /dev/sdb there is another disk now
+  p disk /dev/sdb $((50 * G)) 512 gpt no 0 0 sata "${FAKE_SWAP:-S3EXAMPLE050}" "Zefiro SSD 50"
   p part /dev/sdb1 /dev/sdb 1 $M $((100 * M)) vfat $((30 * M)) - "EFI System" -
   p part /dev/sdb2 /dev/sdb 2 $((101 * M)) $((16 * M)) - - - "Microsoft reserved" -
   p part /dev/sdb3 /dev/sdb 3 $((117 * M)) $((40 * G)) ntfs $((22 * G)) - "Microsoft basic data" Dati

@@ -28,6 +28,11 @@ typedef struct {
   Flow      *flow;          /* the work in course, or NULL */
   gpointer   chore;         /* mounting, unmounting, disconnecting: or NULL */
   MdRun     *planning;      /* the tool is asked how a disk fits: or NULL */
+  /* what was chosen, to know it again after the disks are read anew: a name
+   * such as /dev/sdb can be another disk by then */
+  gchar     *selected_serial;
+  guint64    selected_size, selected_piece_size;
+  gchar     *selected_part;
   gchar     *plan_source, *plan_target;
   gchar     *after;         /* what the line at the bottom says after the next
                              * reading of the disks */
@@ -39,7 +44,7 @@ struct _Flow {
   MdJob     *job;
   MdRun     *run;
   GtkWidget *dialog, *bar, *line, *log, *stop;
-  guint      pulse, show;
+  guint      pulse, show, again;
   gboolean   measured;      /* the tool said how far it is */
   gchar     *message_title, *message_text;   /* the last thing it said */
   gchar     *token, *question_title, *question_text;
@@ -293,6 +298,44 @@ update_actions (Window *w)
         all[i].enabled);
 }
 
+/* What is chosen now, written down. */
+static void
+remember_selection (Window *w)
+{
+  MdDisk   *disk = disk_named (w, w->selected);
+  MdSegment piece = { NULL, 0, 0 };
+
+  g_clear_pointer (&w->selected_serial, g_free);
+  g_clear_pointer (&w->selected_part, g_free);
+  w->selected_size = w->selected_piece_size = 0;
+  if (disk == NULL)
+    return;
+  w->selected_serial = g_strdup (disk->serial);
+  w->selected_size = disk->size;
+  if (chosen_piece (w, disk, &piece))
+    {
+      w->selected_piece_size = piece.size;
+      w->selected_part = piece.partition != NULL ? g_strdup (piece.partition->name) : NULL;
+    }
+}
+
+/* Is what was chosen still the same thing, on the disks as they are now? */
+static gboolean
+selection_stands (Window *w, gboolean *piece_stands)
+{
+  MdDisk   *disk = disk_named (w, w->selected);
+  MdSegment piece = { NULL, 0, 0 };
+
+  *piece_stands = FALSE;
+  if (disk == NULL || disk->size != w->selected_size ||
+      g_strcmp0 (disk->serial, w->selected_serial) != 0)
+    return FALSE;
+  *piece_stands = chosen_piece (w, disk, &piece) && piece.size == w->selected_piece_size &&
+                  g_strcmp0 (piece.partition != NULL ? piece.partition->name : NULL,
+                             w->selected_part) == 0;
+  return TRUE;
+}
+
 static void
 update_views (Window *w)
 {
@@ -303,6 +346,7 @@ update_views (Window *w)
   gchar        *text;
 
   each_view (w, update_view, w);
+  remember_selection (w);
   update_actions (w);
   if (part != NULL)
     {
@@ -437,6 +481,8 @@ drag_received (GtkWidget *view, GdkDragContext *context, gint x, gint y,
     *part++ = '\0';
   source = disk_named (w, name);
   gtk_drag_finish (context, source != NULL, FALSE, time);
+  if (md_window_is_busy (w->window))
+    source = NULL;
   if (source != NULL && part != NULL)
     {
       /* a partition, dropped on free space: on its own disk too */
@@ -496,13 +542,13 @@ show_disks (Window *w)
     }
   gtk_widget_show_all (w->list);
   {
-    MdDisk   *selected = disk_named (w, w->selected);
-    MdSegment piece;
+    gboolean piece_stands;
 
-    if (selected == NULL)
+    /* another disk under the same name, another partition at the same
+     * place: what was chosen is no longer there */
+    if (!selection_stands (w, &piece_stands))
       g_clear_pointer (&w->selected, g_free);
-    /* the pieces may be others now */
-    if (selected == NULL || !chosen_piece (w, selected, &piece))
+    if (w->selected == NULL || !piece_stands)
       w->selected_at = -1;
   }
   if (copied_disk (w) == NULL && copied_partition (w, NULL) == NULL)
@@ -546,6 +592,13 @@ listed (gint status, gpointer data)
     }
   else
     {
+      /* nothing is known of the disks now: nothing is done on what was */
+      gtk_container_foreach (GTK_CONTAINER (w->list), destroy_child, NULL);
+      g_clear_pointer (&w->disks, g_ptr_array_unref);
+      g_clear_pointer (&w->selected, g_free);
+      w->selected_at = -1;
+      g_clear_pointer (&w->after, g_free);
+      show_disks (w);
       gtk_label_set_text (GTK_LABEL (w->nothing_label),
                           _("The disks could not be read.\n\nIt takes the rights of the administrator, and manzolo-disk-clone 2.11.0 or later."));
       gtk_stack_set_visible_child_name (GTK_STACK (w->stack), "nothing");
@@ -649,6 +702,8 @@ flow_end (Flow *flow)
     g_source_remove (flow->pulse);
   if (flow->show != 0)
     g_source_remove (flow->show);
+  if (flow->again != 0)
+    g_source_remove (flow->again);
   if (flow->dialog != NULL)
     gtk_widget_destroy (flow->dialog);
   md_run_free (flow->run);
@@ -806,6 +861,17 @@ flow_pulse (gpointer data)
   return G_SOURCE_CONTINUE;
 }
 
+static gboolean
+flow_stop_again (gpointer data)
+{
+  Flow *flow = data;
+
+  flow->again = 0;
+  if (flow->stop != NULL)
+    gtk_widget_set_sensitive (flow->stop, TRUE);
+  return G_SOURCE_REMOVE;
+}
+
 static void
 flow_stop (GtkButton *button, gpointer data)
 {
@@ -814,6 +880,9 @@ flow_stop (GtkButton *button, gpointer data)
   gtk_widget_set_sensitive (flow->stop, FALSE);
   gtk_label_set_text (GTK_LABEL (flow->line), _("Stopping…"));
   md_run_stop (flow->run);
+  /* the request can be lost (a password not given): it can be made again */
+  if (flow->again == 0)
+    flow->again = g_timeout_add_seconds (8, flow_stop_again, flow);
 }
 
 /* The window of the progress: shown only for a work that lasts. */
@@ -914,7 +983,7 @@ md_window_start (GtkWidget *window, MdJob *job)
   Window *w = state_of (window);
   Flow   *flow;
 
-  if (w->flow != NULL || w->listing != NULL)
+  if (md_window_is_busy (window))
     {
       md_job_free (job);
       return;
@@ -1491,6 +1560,20 @@ planned (gint status, gpointer data)
   MdPlan *plan = status == 0 ? md_plan_parse (md_run_output (run)) : NULL;
   MdDisk *source = disk_named (w, w->plan_source);
   MdDisk *target = disk_named (w, w->plan_target);
+  guint   i;
+
+  /* a plan that does not say where every partition goes, or puts one
+   * beyond the end of the disk, is not shown as one */
+  for (i = 0; plan != NULL && plan->kind == MD_PLAN_FIT && source != NULL && target != NULL &&
+              i < source->partitions->len; i++)
+    {
+      const MdPartition *p = g_ptr_array_index (source->partitions, i);
+      const MdPlanPart  *part = md_plan_part (plan, p->number);
+
+      if (part == NULL || part->size == 0 || part->size > target->size ||
+          part->start > target->size - part->size)
+        g_clear_pointer (&plan, md_plan_free);
+    }
 
   w->planning = NULL;
   md_run_free (run);
@@ -1560,6 +1643,7 @@ on_paste (GSimpleAction *action, GVariant *parameter, gpointer data)
   paste (state_of (data));
 }
 
+static void entry_limit (GtkWidget *entry, gint limit, gboolean utf16);
 static GtkWidget *row (GtkGrid *grid, gint at, const gchar *title, GtkWidget *widget);
 
 /* ---- mounting, unmounting, disconnecting -------------------------------- */
@@ -1806,7 +1890,7 @@ new_changed (GtkWidget *widget, gpointer data)
   if (chosen < 0)
     return;
   gtk_widget_set_sensitive (box->label, filesystems[chosen].label > 0);
-  gtk_entry_set_max_length (GTK_ENTRY (box->label), filesystems[chosen].label);
+  entry_limit (box->label, filesystems[chosen].label, FALSE);
   part.type = (gchar *) (filesystems[chosen].label > 0 ? filesystems[chosen].fs : NULL);
   part.label = (gchar *) gtk_entry_get_text (GTK_ENTRY (box->label));
   if (part.label[0] == '\0' || filesystems[chosen].label == 0)
@@ -1984,13 +2068,13 @@ on_edit_partition (GSimpleAction *action, GVariant *parameter, gpointer data)
   label = gtk_entry_new ();
   gtk_widget_set_name (label, "md-label");
   gtk_entry_set_text (GTK_ENTRY (label), p->label != NULL ? p->label : "");
-  gtk_entry_set_max_length (GTK_ENTRY (label), length);
+  entry_limit (label, length, FALSE);
   gtk_entry_set_activates_default (GTK_ENTRY (label), TRUE);
   gtk_widget_set_sensitive (label, length > 0);
   name = gtk_entry_new ();
   gtk_widget_set_name (name, "md-name");
   gtk_entry_set_text (GTK_ENTRY (name), p->part_name != NULL ? p->part_name : "");
-  gtk_entry_set_max_length (GTK_ENTRY (name), 36);
+  entry_limit (name, 36, TRUE);
   gtk_entry_set_activates_default (GTK_ENTRY (name), TRUE);
   gtk_widget_set_sensitive (name, gpt);
   row (GTK_GRID (grid), 0, _("Label of the filesystem"), label);
@@ -2041,7 +2125,7 @@ static const struct { const gchar *format, *extension, *name; } formats[] = {
   { "vpc", "vhd", N_("VHD — Hyper-V, Ventoy") },
   { "vmdk", "vmdk", N_("VMDK — VMware") },
   { "vdi", "vdi", N_("VDI — VirtualBox") },
-  { "raw", "raw", N_("RAW — every byte, no format") },
+  { "raw", "raw", N_("RAW — a plain image, no format") },
 };
 
 /* The name follows the format: x.qcow2 chosen as VHD is x.vhd. */
@@ -2290,7 +2374,95 @@ window_free (gpointer data)
   g_free (w->after);
   g_free (w->plan_source);
   g_free (w->plan_target);
+  g_free (w->selected_serial);
+  g_free (w->selected_part);
+  /* who was still reading for this window is not answered any more */
+  if (w->listing != NULL)
+    md_run_free (w->listing);
+  if (w->planning != NULL)
+    md_run_free (w->planning);
   g_free (w);
+}
+
+/* Every action that reads the disks or opens a box goes through here: while
+ * the disks are being read, or a work is going on, what is on the screen is
+ * about to change, and a box opened now would speak of disks that are gone. */
+static void
+on_action (GSimpleAction *action, GVariant *parameter, gpointer data)
+{
+  static const struct { const gchar *name; void (*run) (GSimpleAction *, GVariant *, gpointer); } all[] = {
+    { "copy", on_copy }, { "copy-disk", on_copy_disk }, { "paste", on_paste },
+    { "mount", on_mount }, { "unmount", on_unmount }, { "eject", on_eject },
+    { "new-partition", on_new_partition }, { "delete-partition", on_delete_partition },
+    { "edit-partition", on_edit_partition }, { "to-image", on_to_image },
+    { "from-image", on_from_image }, { "convert", on_convert },
+  };
+  const gchar *name = g_action_get_name (G_ACTION (action));
+  guint        i;
+
+  if (md_window_is_busy (data))
+    return;
+  for (i = 0; i < G_N_ELEMENTS (all); i++)
+    if (strcmp (all[i].name, name) == 0)
+      all[i].run (action, parameter, data);
+}
+
+/* The window is not closed under a work that goes on as root: it would go on
+ * with nobody to stop it or to say how it ended. */
+static gboolean
+on_close (GtkWidget *window, GdkEvent *event, gpointer data)
+{
+  Window *w = data;
+
+  if (w->flow == NULL && w->chore == NULL)
+    return FALSE;
+  set_status (w, _("A work is going on: wait for its end, or stop it."));
+  return TRUE;
+}
+
+/* An entry that takes no more than a filesystem can keep: these count bytes
+ * (or, for the name in a GPT, units of UTF-16), not letters. */
+static void
+entry_limited (GtkEditable *entry, gpointer data)
+{
+  gint         limit = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (entry), "md-limit"));
+  gboolean     utf16 = g_object_get_data (G_OBJECT (entry), "md-utf16") != NULL;
+  const gchar *text = gtk_entry_get_text (GTK_ENTRY (entry));
+  const gchar *p = text;
+  gint         used = 0;
+
+  if (limit <= 0)
+    return;
+  while (*p != '\0')
+    {
+      gunichar c = g_utf8_get_char (p);
+      gint     cost = utf16 ? (c > 0xffff ? 2 : 1) : g_unichar_to_utf8 (c, NULL);
+
+      if (used + cost > limit)
+        {
+          gchar *shorter = g_strndup (text, p - text);
+
+          gtk_entry_set_text (GTK_ENTRY (entry), shorter);
+          g_free (shorter);
+          return;
+        }
+      used += cost;
+      p = g_utf8_next_char (p);
+    }
+}
+
+static void
+entry_limit (GtkWidget *entry, gint limit, gboolean utf16)
+{
+  gtk_entry_set_max_length (GTK_ENTRY (entry), limit);
+  g_object_set_data (G_OBJECT (entry), "md-limit", GINT_TO_POINTER (limit));
+  g_object_set_data (G_OBJECT (entry), "md-utf16", utf16 ? entry : NULL);
+  if (g_object_get_data (G_OBJECT (entry), "md-limited") == NULL)
+    {
+      g_object_set_data (G_OBJECT (entry), "md-limited", entry);
+      g_signal_connect (entry, "changed", G_CALLBACK (entry_limited), NULL);
+    }
+  entry_limited (GTK_EDITABLE (entry), NULL);
 }
 
 /* A button of the bar at the top: a small picture and a word. */
@@ -2368,13 +2540,13 @@ GtkWidget *
 md_window_new (GtkApplication *app)
 {
   static const GActionEntry actions[] = {
-    { "refresh", on_refresh }, { "copy", on_copy }, { "copy-disk", on_copy_disk },
-    { "paste", on_paste }, { "mount", on_mount }, { "unmount", on_unmount },
-    { "eject", on_eject }, { "new-partition", on_new_partition },
-    { "delete-partition", on_delete_partition },
-    { "edit-partition", on_edit_partition },
-    { "to-image", on_to_image }, { "from-image", on_from_image },
-    { "convert", on_convert }, { "about", on_about },
+    { "refresh", on_refresh }, { "copy", on_action }, { "copy-disk", on_action },
+    { "paste", on_action }, { "mount", on_action }, { "unmount", on_action },
+    { "eject", on_action }, { "new-partition", on_action },
+    { "delete-partition", on_action },
+    { "edit-partition", on_action },
+    { "to-image", on_action }, { "from-image", on_action },
+    { "convert", on_action }, { "about", on_about },
   };
   static const struct { const gchar *action; const gchar *accels[3]; } keys[] = {
     { "win.refresh", { "F5", "<Primary>r", NULL } },
@@ -2390,6 +2562,7 @@ md_window_new (GtkApplication *app)
   w->window = gtk_application_window_new (app);
   w->selected_at = -1;
   g_object_set_data_full (G_OBJECT (w->window), "md-window", w, window_free);
+  g_signal_connect (w->window, "delete-event", G_CALLBACK (on_close), w);
   gtk_window_set_title (GTK_WINDOW (w->window), "Manzolo Disks");
   gtk_window_set_icon_name (GTK_WINDOW (w->window), APP_ID);
   gtk_window_set_default_size (GTK_WINDOW (w->window), 980, 640);

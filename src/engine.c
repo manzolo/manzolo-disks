@@ -179,7 +179,13 @@ md_event_parse (const gchar *line, MdEvent *event)
       event->kind = MD_EVENT_CONFIRM;
       event->token = g_strdup (f[2]);
       event->title = g_strdup (f[3]);
-      event->text = with_new_lines (f[4]);
+      /* a tab in the text is text: what is asked is shown whole */
+      {
+        gchar *whole = g_strjoinv ("\t", f + 4);
+
+        event->text = with_new_lines (whole);
+        g_free (whole);
+      }
     }
   else if (n >= 3 && strcmp (f[1], "pid") == 0 && atoi (f[2]) > 1)
     {
@@ -395,7 +401,7 @@ was_read (GObject *source, GAsyncResult *result, gpointer user_data)
           take_line (run, run->pending->str);
           g_string_truncate (run->pending, 0);
         }
-      else
+      else if (run->pending->len < 64 * 1024)   /* a line has an end */
         g_string_append_c (run->pending, c);
     }
   read_more (run);

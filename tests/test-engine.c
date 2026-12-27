@@ -136,6 +136,10 @@ test_events (void)
   g_assert_cmpstr (e.title, ==, "Sure?");
   g_assert_cmpstr (e.text, ==, "All of /dev/sdb is lost");
   md_event_clear (&e);
+  /* a tab in what is asked does not hide what comes after it */
+  g_assert_true (md_event_parse ("@@\tconfirm\tTOK\tSure?\tThe disk\tnamed so\tis lost", &e));
+  g_assert_cmpstr (e.text, ==, "The disk\tnamed so\tis lost");
+  md_event_clear (&e);
 
   g_assert_true (md_event_parse ("@@\tpid\t4242", &e));
   g_assert_cmpint (e.kind, ==, MD_EVENT_PID);

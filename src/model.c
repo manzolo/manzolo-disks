@@ -332,11 +332,12 @@ md_disk_least (const MdDisk *disk)
       guint64            size = p->size;
       gchar             *kind = g_ascii_strdown (p->kind != NULL ? p->kind : "", -1);
 
-      if (p->type != NULL && p->used >= 0 && p->size >= 2048 * MIB &&
+      if (p->type != NULL && p->size >= 2048 * MIB &&
           (g_str_has_prefix (p->type, "ext") || strcmp (p->type, "ntfs") == 0) &&
           strstr (kind, "recovery") == NULL)
         {
-          guint64 used = (guint64) p->used;
+          /* not known: the tool can measure it, so it is not a no from here */
+          guint64 used = p->used >= 0 ? (guint64) p->used : 0;
           guint64 need = used + MAX (used / 10, 256 * MIB);
 
           size = MIN (size, need);
