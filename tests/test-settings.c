@@ -40,6 +40,13 @@ main (int argc, char **argv)
   g_assert_nonnull (g_strstr_len (text, -1, "key=7"));
   g_free (text);
 
+  /* a file that is not one of settings is left as it is */
+  g_assert_true (g_file_set_contents (file, "something else\n", -1, NULL));
+  g_assert_false (md_settings_keep_language ("it"));
+  g_assert_true (g_file_get_contents (file, &text, NULL, NULL));
+  g_assert_cmpstr (text, ==, "something else\n");
+  g_free (text);
+
   g_unlink (file);
   g_rmdir (folder);
   /* a place where nothing can be written: it says so */

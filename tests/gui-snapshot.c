@@ -805,12 +805,24 @@ tick (gpointer data)
       CHECK (press_escape ());
       CHECK (!enabled ("paste") && !gtk_widget_get_visible (in_bar ("md-forget")));
       CHECK (!press_escape ());
+      /* while the disks are read, too */
+      activate_at_once ("copy-disk");
+      md_window_refresh (window);
+      CHECK (md_window_is_busy (window) && enabled ("forget"));
+      CHECK (press_escape ());
+      CHECK (!enabled ("forget"));
+      next ();
+      break;
+    case 68:
+      if (!idle ())
+        break;
+      CHECK (!enabled ("paste"));
       /* an image of a partition alone; not of one that is mounted */
       CHECK (md_window_select_piece (window, "/dev/nvme0n1", "/dev/nvme0n1p2"));
       activate ("part-to-image");
       next ();
       break;
-    case 68:
+    case 69:
       if (!close_message (NULL, _("That partition is in use"), "/dev/nvme0n1p2"))
         break;
       CHECK (md_window_select_piece (window, "/dev/sda", "free"));
@@ -819,7 +831,7 @@ tick (gpointer data)
       activate ("part-to-image");
       next ();
       break;
-    case 69:
+    case 70:
       if ((box = seen ("md-image")) == NULL)
         break;
       CHECK (g_str_has_prefix (gtk_entry_get_text (GTK_ENTRY (inside (box, GTK_TYPE_ENTRY))), "sda2_"));
@@ -827,38 +839,44 @@ tick (gpointer data)
       gtk_file_chooser_set_filename (GTK_FILE_CHOOSER (inside (box, GTK_TYPE_FILE_CHOOSER_BUTTON)), g_get_tmp_dir ());
       next ();
       break;
-    case 70:
+    case 71:
       if ((box = seen ("md-image")) == NULL || ticks_in_step < 6)
         break;
       shot (box, "32-image-of-partition.png");
       gtk_dialog_response (GTK_DIALOG (box), GTK_RESPONSE_OK);
       next ();
       break;
-    case 71:
+    case 72:
       if (answer_question (NULL, "Source: /dev/sda2\n", GTK_RESPONSE_YES))
         next ();
       break;
-    case 72:
+    case 73:
       if (close_message (NULL, _("Done"), "sda2_"))
         next ();
       break;
-    case 73:    /* the other language, and back: the words change, what is chosen stays */
+    case 74:    /* the other language, and back: the words change, what is chosen stays */
       if (!idle ())
         break;
       gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (in_bar ("md-menu-more")), TRUE);
       next ();
       break;
-    case 74:
+    case 75:
       if (ticks_in_step < 5)
         break;
       shot (window, "33-menu-language.png");
       gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (in_bar ("md-menu-more")), FALSE);
       first_language = md_language_get ();
+      /* the one it speaks already, chosen: written down, nothing made again */
+      set_language (first_language);
+      CHECK (strcmp (md_settings_language (), first_language) == 0 && !md_window_is_busy (window));
       CHECK (md_window_select_piece (window, "/dev/sda", "/dev/sda2"));
       set_language (strcmp (first_language, "it") == 0 ? "en" : "it");
+      /* until it is made again nothing else is started, not even a reading of the disks */
+      CHECK (md_window_is_busy (window));
+      g_action_activate (g_action_map_lookup_action (G_ACTION_MAP (window), "refresh"), NULL);
       next ();
       break;
-    case 75:
+    case 76:
       if (!idle () || ticks_in_step < 4)
         break;
       CHECK (strcmp (md_language_get (), first_language) != 0);
@@ -870,7 +888,7 @@ tick (gpointer data)
       set_language (first_language);
       next ();
       break;
-    case 76:    /* another disk comes under the name of the one that was chosen */
+    case 77:    /* another disk comes under the name of the one that was chosen */
       if (!idle ())
         break;
       CHECK (md_window_select_piece (window, "/dev/sdb", "/dev/sdb3"));
@@ -879,7 +897,7 @@ tick (gpointer data)
       md_window_refresh (window);
       next ();
       break;
-    case 77:
+    case 78:
       if (!idle () || ticks_in_step < 3)
         break;
       /* it is not the disk that was chosen: nothing is chosen any more */
@@ -891,7 +909,7 @@ tick (gpointer data)
       md_window_refresh (window);
       next ();
       break;
-    case 78:
+    case 79:
       if (!idle () || ticks_in_step < 3)
         break;
       CHECK (md_window_selected (window) == NULL);

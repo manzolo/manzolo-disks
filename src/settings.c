@@ -41,12 +41,19 @@ md_settings_keep_language (const gchar *language)
 {
   GKeyFile *file = g_key_file_new ();
   gchar    *path = settings_path (), *dir = g_path_get_dirname (path);
-  gboolean  kept;
+  GError   *error = NULL;
+  gboolean  kept = FALSE;
 
-  g_key_file_load_from_file (file, path, G_KEY_FILE_KEEP_COMMENTS, NULL);
-  g_key_file_set_string (file, "view", "language", language);
-  kept = g_mkdir_with_parents (dir, 0700) == 0 &&
-         g_key_file_save_to_file (file, path, NULL);
+  /* A file that is there and cannot be read is not written over: what is in
+   * it would be lost. */
+  if (g_key_file_load_from_file (file, path, G_KEY_FILE_KEEP_COMMENTS, &error) ||
+      g_error_matches (error, G_FILE_ERROR, G_FILE_ERROR_NOENT))
+    {
+      g_key_file_set_string (file, "view", "language", language);
+      kept = g_mkdir_with_parents (dir, 0700) == 0 &&
+             g_key_file_save_to_file (file, path, NULL);
+    }
+  g_clear_error (&error);
   g_free (dir);
   g_free (path);
   g_key_file_unref (file);

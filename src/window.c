@@ -19,6 +19,7 @@ typedef struct {
   GtkWidget *nothing_label;
   GtkWidget *header;        /* the bar at the top */
   GtkWidget *forget;        /* its button that calls a copy off */
+  guint      rebuild;       /* the window is about to be made again: or 0 */
   GPtrArray *disks;         /* of MdDisk, or NULL before the first reading */
   gchar     *selected;      /* the name of a disk */
   gint64     selected_at;   /* the piece of it that is chosen, by the byte it
@@ -658,7 +659,8 @@ md_window_is_busy (GtkWidget *window)
 {
   Window *w = state_of (window);
 
-  return w->listing != NULL || w->flow != NULL || w->chore != NULL || w->planning != NULL;
+  return w->listing != NULL || w->flow != NULL || w->chore != NULL || w->planning != NULL ||
+         w->rebuild != 0;
 }
 
 gboolean
@@ -2427,7 +2429,9 @@ on_convert (GSimpleAction *action, GVariant *parameter, gpointer data)
 static void
 on_refresh (GSimpleAction *action, GVariant *parameter, gpointer data)
 {
-  md_window_refresh (data);
+  /* about to be made again: the disks are read then */
+  if (state_of (data)->rebuild == 0)
+    md_window_refresh (data);
 }
 
 static void
@@ -2478,7 +2482,7 @@ on_action (GSimpleAction *action, GVariant *parameter, gpointer data)
     { "new-partition", on_new_partition }, { "delete-partition", on_delete_partition },
     { "edit-partition", on_edit_partition }, { "to-image", on_to_image },
     { "from-image", on_from_image }, { "convert", on_convert },
-    { "forget", on_forget }, { "part-to-image", on_part_to_image },
+    { "part-to-image", on_part_to_image },
   };
   const gchar *name = g_action_get_name (G_ACTION (action));
   guint        i;
@@ -2761,22 +2765,28 @@ destroy_one (GtkWidget *widget, gpointer data)
 static gboolean
 build_again (gpointer data)
 {
-  GtkWidget *window = data;
-  Window    *w;
+  Window    *w = data;
   GtkWidget *old;
 
-  /* the window may have been closed meanwhile */
-  if (!gtk_widget_in_destruction (window) && !md_window_is_busy (window) &&
-      (w = state_of (window)) != NULL && w->header != NULL)
-    {
-      if ((old = gtk_bin_get_child (GTK_BIN (window))) != NULL)
-        gtk_widget_destroy (old);
-      gtk_container_foreach (GTK_CONTAINER (w->header), destroy_one, NULL);
-      build (w);
-      md_window_refresh (window);
-    }
-  g_object_unref (window);
+  /* Nothing was started meanwhile: while this waits the window is busy. If
+   * the window is closed, this is called off (on_destroy). */
+  w->rebuild = 0;
+  if ((old = gtk_bin_get_child (GTK_BIN (w->window))) != NULL)
+    gtk_widget_destroy (old);
+  gtk_container_foreach (GTK_CONTAINER (w->header), destroy_one, NULL);
+  build (w);
+  md_window_refresh (w->window);
   return G_SOURCE_REMOVE;
+}
+
+static void
+on_destroy (GtkWidget *window, gpointer data)
+{
+  Window *w = data;
+
+  if (w->rebuild != 0)
+    g_source_remove (w->rebuild);
+  w->rebuild = 0;
 }
 
 static void
@@ -2785,17 +2795,28 @@ on_language (GSimpleAction *action, GVariant *value, gpointer data)
   Window      *w = state_of (data);
   const gchar *language = g_variant_get_string (value, NULL);
 
-  if (md_window_is_busy (data) || strcmp (language, md_language_get ()) == 0)
+  gboolean     same = strcmp (language, md_language_get ()) == 0, kept;
+
+  if (md_window_is_busy (data))
     return;
+  /* the one it speaks already is written down too: it may speak it only
+   * because it was told so at its start */
+  kept = md_settings_keep_language (language);
+  if (same)
+    {
+      if (!kept)
+        set_status (w, _("The language could not be written in the settings: it is for this time only."));
+      return;
+    }
   md_language_set (language);
   g_simple_action_set_state (action, value);
-  if (!md_settings_keep_language (language))
+  if (!kept)
     {
       g_free (w->after);
       w->after = g_strdup (_("The language could not be written in the settings: it is for this time only."));
     }
   /* not now: the menu this was chosen from is one of the things made again */
-  g_idle_add (build_again, g_object_ref (data));
+  w->rebuild = g_idle_add (build_again, w);
 }
 
 /* Esc calls a copy off, unless a menu is open: it closes that. */
@@ -2823,7 +2844,8 @@ md_window_new (GtkApplication *app)
     { "edit-partition", on_action },
     { "to-image", on_action }, { "from-image", on_action },
     { "convert", on_action }, { "about", on_about },
-    { "forget", on_action }, { "part-to-image", on_action },
+    /* a copy is called off while the disks are read, too */
+    { "forget", on_forget }, { "part-to-image", on_action },
   };
   static const struct { const gchar *action; const gchar *accels[3]; } keys[] = {
     { "win.refresh", { "F5", "<Primary>r", NULL } },
@@ -2856,6 +2878,7 @@ md_window_new (GtkApplication *app)
     g_object_unref (language);
   }
   g_signal_connect (w->window, "key-press-event", G_CALLBACK (on_key), w);
+  g_signal_connect (w->window, "destroy", G_CALLBACK (on_destroy), w);
   w->header = gtk_header_bar_new ();
   gtk_header_bar_set_show_close_button (GTK_HEADER_BAR (w->header), TRUE);
   gtk_header_bar_set_title (GTK_HEADER_BAR (w->header), "Manzolo Disks");

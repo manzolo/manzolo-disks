@@ -69,7 +69,7 @@ can be stopped.
 ## Install
 
 ```bash
-sudo apt install ./manzolo-disks_0.4.0_amd64.deb
+sudo apt install ./manzolo-disks_0.4.1_amd64.deb
 sudo apt install manzolo-disk-clone        # 2.12.0 or later
 ```
 
