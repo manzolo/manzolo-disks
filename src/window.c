@@ -2762,6 +2762,21 @@ destroy_one (GtkWidget *widget, gpointer data)
   gtk_widget_destroy (widget);
 }
 
+/* A menu of the bar that is open, or that is still fading away, has the mouse
+ * for itself. Destroyed as it is it would keep it, and no click would reach
+ * the window any more: it is closed first, at once. */
+static void
+close_menu (GtkWidget *widget, gpointer data)
+{
+  if (GTK_IS_MENU_BUTTON (widget))
+    {
+      GtkPopover *menu = gtk_menu_button_get_popover (GTK_MENU_BUTTON (widget));
+
+      if (menu != NULL)
+        gtk_widget_hide (GTK_WIDGET (menu));
+    }
+}
+
 static gboolean
 build_again (gpointer data)
 {
@@ -2771,6 +2786,7 @@ build_again (gpointer data)
   /* Nothing was started meanwhile: while this waits the window is busy. If
    * the window is closed, this is called off (on_destroy). */
   w->rebuild = 0;
+  gtk_container_foreach (GTK_CONTAINER (w->header), close_menu, NULL);
   if ((old = gtk_bin_get_child (GTK_BIN (w->window))) != NULL)
     gtk_widget_destroy (old);
   gtk_container_foreach (GTK_CONTAINER (w->header), destroy_one, NULL);

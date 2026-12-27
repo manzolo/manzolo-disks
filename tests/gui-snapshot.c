@@ -885,12 +885,18 @@ tick (gpointer data)
                         strcmp (md_language_get (), "it") == 0 ? "Disco" : "Disk") == 0);
       CHECK (g_strcmp0 (md_window_selected (window), "/dev/sda") == 0 && enabled ("part-to-image"));
       shot (window, "34-other-language.png");
+      /* back, as with the mouse: from the menu, that is still open */
+      gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (in_bar ("md-menu-more")), TRUE);
+      CHECK (gtk_grab_get_current () != NULL);
       set_language (first_language);
       next ();
       break;
     case 77:    /* another disk comes under the name of the one that was chosen */
       if (!idle ())
         break;
+      /* the menu is gone, and it does not keep the mouse for itself */
+      CHECK (strcmp (md_language_get (), first_language) == 0);
+      CHECK (gtk_grab_get_current () == NULL);
       CHECK (md_window_select_piece (window, "/dev/sdb", "/dev/sdb3"));
       CHECK (g_action_get_enabled (g_action_map_lookup_action (G_ACTION_MAP (window), "delete-partition")));
       g_setenv ("FAKE_SWAP", "S9ANOTHER050", TRUE);
