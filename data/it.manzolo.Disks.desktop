@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Manzolo Disks
+GenericName=Disk Cloner
+GenericName[it]=Clonatore di dischi
+Comment=Copy a disk on another, make an image of it, write an image back
+Comment[it]=Copia un disco su un altro, fanne un'immagine, riscrivi un'immagine
+Exec=manzolo-disks
+Icon=it.manzolo.Disks
+Terminal=false
+Categories=System;Utility;GTK;
+Keywords=clone;disk;partition;image;backup;
+Keywords[it]=clona;disco;partizione;immagine;copia;
+StartupNotify=true
+StartupWMClass=it.manzolo.Disks

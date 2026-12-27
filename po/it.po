@@ -1,0 +1,529 @@
+# The Italian of Manzolo Disks.
+# An entry for every text marked with _() or N_() in the sources: "meson test
+# translations" tells which are missing, or no longer used.
+msgid ""
+msgstr ""
+"Project-Id-Version: manzolo-disks\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "removable"
+msgstr "rimovibile"
+
+msgid "hard disk"
+msgstr "disco rigido"
+
+msgid "SSD"
+msgstr "SSD"
+
+msgid "no partition table"
+msgstr "nessuna tabella delle partizioni"
+
+msgid "SYSTEM"
+msgstr "SISTEMA"
+
+msgid "COPIED"
+msgstr "COPIATO"
+
+msgid "free"
+msgstr "liberi"
+
+msgid "unknown"
+msgstr "sconosciuto"
+
+msgid "Nothing on this disk"
+msgstr "Su questo disco non c'è niente"
+
+msgid ", %s in use (%d%%)"
+msgstr ", %s occupati (%d%%)"
+
+msgid "mounted on %s"
+msgstr "montata su %s"
+
+msgid "The running system is on this disk: it cannot be written."
+msgstr "Su questo disco c'è il sistema in uso: non si può scrivere."
+
+msgid "Paste here: %s fits."
+msgstr "Incolla qui: %s ci sta."
+
+msgid "Paste here: this disk is smaller, but the partitions fit (they end at %s)."
+msgstr "Incolla qui: il disco è più piccolo, ma le partizioni ci stanno (finiscono a %s)."
+
+msgid "%s is copied. Paste to write it on %s."
+msgstr "%s è copiato. Incolla per scriverlo su %s."
+
+msgid "%s is copied. Choose the disk to write it on, then Paste."
+msgstr "%s è copiato. Scegli il disco su cui scriverlo, poi Incolla."
+
+msgid "%s is chosen. Copy it, or make an image of it."
+msgstr "%s è scelto. Copialo, oppure fanne un'immagine."
+
+msgid "Choose a disk."
+msgstr "Scegli un disco."
+
+msgid "Copy this disk"
+msgstr "Copia questo disco"
+
+msgid "Paste on this disk…"
+msgstr "Incolla su questo disco…"
+
+msgid "Make an image of this disk…"
+msgstr "Fai un'immagine di questo disco…"
+
+msgid "Write an image on this disk…"
+msgstr "Scrivi un'immagine su questo disco…"
+
+msgid "No disk was found."
+msgstr "Nessun disco trovato."
+
+msgid "The disks could not be read.\n\nIt takes the rights of the administrator, and manzolo-disk-clone 2.11.0 or later."
+msgstr "Non è stato possibile leggere i dischi.\n\nServono i diritti di amministratore e manzolo-disk-clone 2.11.0 o successivo."
+
+msgid "The disks could not be read."
+msgstr "Non è stato possibile leggere i dischi."
+
+msgid "Reading the disks…"
+msgstr "Leggo i dischi…"
+
+msgid "manzolo-disk-clone is not installed: it is the tool that does the work.\n\nsudo apt install manzolo-disk-clone"
+msgstr "manzolo-disk-clone non è installato: è lo strumento che fa il lavoro.\n\nsudo apt install manzolo-disk-clone"
+
+msgid "_Cancel"
+msgstr "_Annulla"
+
+msgid "_Write on %s"
+msgstr "_Scrivi su %s"
+
+msgid "_Start"
+msgstr "_Avvia"
+
+msgid "Nothing was written."
+msgstr "Non è stato scritto niente."
+
+msgid "Done"
+msgstr "Fatto"
+
+msgid "It did not go to the end"
+msgstr "Non è arrivato in fondo"
+
+msgid "The tool stopped before the end, and said nothing more. Its log is in /var/log/clone_script.log."
+msgstr "Lo strumento si è fermato prima della fine, senza dire altro. Il suo registro è in /var/log/clone_script.log."
+
+msgid "Stopping…"
+msgstr "Mi fermo…"
+
+msgid "At work"
+msgstr "Al lavoro"
+
+msgid "Asking the tool…"
+msgstr "Chiedo allo strumento…"
+
+msgid "Everything the tool says"
+msgstr "Tutto quello che dice lo strumento"
+
+msgid "_Stop"
+msgstr "_Ferma"
+
+msgid "The tool is at work…"
+msgstr "Lo strumento è al lavoro…"
+
+msgid "The tool could not be started"
+msgstr "Non è stato possibile avviare lo strumento"
+
+msgid "No disk is chosen"
+msgstr "Nessun disco scelto"
+
+msgid "Click on a disk first, then copy it."
+msgstr "Prima fai clic su un disco, poi copialo."
+
+msgid "Nothing is copied"
+msgstr "Niente di copiato"
+
+msgid "Click on the disk to copy, then Copy; then click on the disk to write, and Paste."
+msgstr "Fai clic sul disco da copiare, poi Copia; poi clic sul disco da scrivere, e Incolla."
+
+msgid "Choose the disk to write on"
+msgstr "Scegli il disco su cui scrivere"
+
+msgid "Click on another disk, then Paste: the one that was copied goes on it."
+msgstr "Fai clic su un altro disco, poi Incolla: quello copiato finisce lì."
+
+msgid "That disk cannot be written"
+msgstr "Quel disco non si può scrivere"
+
+msgid "The running system is on it. Start from another system (a rescue stick) to write on this disk."
+msgstr "Contiene il sistema in uso. Per scriverci, avvia da un altro sistema (una chiavetta di soccorso)."
+
+msgid "Paste a disk"
+msgstr "Incolla un disco"
+
+msgid "C_ontinue"
+msgstr "C_ontinua"
+
+msgid "What is copied"
+msgstr "Che cosa si copia"
+
+msgid "The disk it is written on, as it will be after"
+msgstr "Il disco su cui si scrive, come sarà dopo"
+
+msgid "Everything that is on %s now is lost."
+msgstr "Tutto quello che ora c'è su %s va perso."
+
+msgid "Partition by partition"
+msgstr "Partizione per partizione"
+
+msgid "Every byte"
+msgstr "Ogni byte"
+
+msgid "The whole disk is read, the free space too, and compared after. The disk written must be at least as large."
+msgstr "Si legge tutto il disco, anche lo spazio libero, e alla fine si confronta. Il disco da scrivere deve essere almeno altrettanto grande."
+
+msgid "QCOW2 — QEMU, virt-manager"
+msgstr "QCOW2 — QEMU, virt-manager"
+
+msgid "VHD — Hyper-V, Ventoy"
+msgstr "VHD — Hyper-V, Ventoy"
+
+msgid "VMDK — VMware"
+msgstr "VMDK — VMware"
+
+msgid "VDI — VirtualBox"
+msgstr "VDI — VirtualBox"
+
+msgid "RAW — every byte, no format"
+msgstr "RAW — ogni byte, nessun formato"
+
+msgid "An image of a disk"
+msgstr "L'immagine di un disco"
+
+msgid "Another image of an image"
+msgstr "Un'altra immagine da un'immagine"
+
+msgid "Format"
+msgstr "Formato"
+
+msgid "Where the image goes"
+msgstr "Dove va l'immagine"
+
+msgid "Folder"
+msgstr "Cartella"
+
+msgid "Name"
+msgstr "Nome"
+
+msgid "Free blocks and the space of no partition are left out: about %s to read."
+msgstr "I blocchi liberi e lo spazio fuori dalle partizioni restano fuori: circa %s da leggere."
+
+msgid "The whole disk is read, %s, the free space too."
+msgstr "Si legge tutto il disco, %s, anche lo spazio libero."
+
+msgid "Only what is in use"
+msgstr "Solo l'occupato"
+
+msgid "A folder and a name are needed"
+msgstr "Servono una cartella e un nome"
+
+msgid "Images of disks"
+msgstr "Immagini di dischi"
+
+msgid "All files"
+msgstr "Tutti i file"
+
+msgid "Click on the disk to make an image of."
+msgstr "Fai clic sul disco di cui fare l'immagine."
+
+msgid "Click on the disk to write the image on."
+msgstr "Fai clic sul disco su cui scrivere l'immagine."
+
+msgid "The image to write on the disk"
+msgstr "L'immagine da scrivere sul disco"
+
+msgid "The image to make another of"
+msgstr "L'immagine da cui farne un'altra"
+
+msgid "Disks drawn as they are: copy one on another, make an image of one, write an image back. The work is done by manzolo-disk-clone."
+msgstr "I dischi disegnati come sono: copiane uno su un altro, fanne un'immagine, riscrivi un'immagine. Il lavoro lo fa manzolo-disk-clone."
+
+msgid "Read the disks again (F5)"
+msgstr "Rilegge i dischi (F5)"
+
+msgid "Copy"
+msgstr "Copia"
+
+msgid "Paste"
+msgstr "Incolla"
+
+msgid "About"
+msgstr "Informazioni"
+
+msgid "Free space: %s. A partition that was copied can be pasted here."
+msgstr "Spazio libero: %s. Qui si può incollare una partizione copiata."
+
+msgid "In use: %s is mounted on %s. Unmount it to paste here."
+msgstr "In uso: %s è montata su %s. Smontala per incollare qui."
+
+msgid "Paste here: there is free space for it (%s)."
+msgstr "Incolla qui: c'è spazio libero che basta (%s)."
+
+msgid "No free space of %s on this disk."
+msgstr "Su questo disco non c'è uno spazio libero di %s."
+
+msgid "%s is copied. Paste to put it in this free space of %s."
+msgstr "%s è copiata. Incolla per metterla in questo spazio libero di %s."
+
+msgid "%s is copied. Click on the free space of a disk, then Paste."
+msgstr "%s è copiata. Fai clic sullo spazio libero di un disco, poi Incolla."
+
+msgid "%s is chosen. Copy it, then paste it in the free space of a disk."
+msgstr "%s è scelta. Copiala, poi incollala nello spazio libero di un disco."
+
+msgid "Free space is chosen. A partition that was copied can be pasted here."
+msgstr "È scelto uno spazio libero. Qui si può incollare una partizione copiata."
+
+msgid "Copy this partition"
+msgstr "Copia questa partizione"
+
+msgid "Paste here…"
+msgstr "Incolla qui…"
+
+msgid "Free space has nothing to copy"
+msgstr "Nello spazio libero non c'è niente da copiare"
+
+msgid "Click on a partition to copy it alone, or on the name of the disk to copy it whole."
+msgstr "Fai clic su una partizione per copiare solo quella, o sul nome del disco per copiarlo intero."
+
+msgid "Choose where to paste"
+msgstr "Scegli dove incollare"
+
+msgid "Click on the free space of a disk, then Paste: the partition that was copied goes there."
+msgstr "Fai clic sullo spazio libero di un disco, poi Incolla: la partizione copiata va lì."
+
+msgid "That disk is in use"
+msgstr "Quel disco è in uso"
+
+msgid "%s takes %s, and the largest free space of %s is %s."
+msgstr "%s occupa %s, e lo spazio libero più grande di %s è %s."
+
+msgid "%s takes %s, and %s has no free space."
+msgstr "%s occupa %s, e %s non ha spazio libero."
+
+msgid "There is no room for it"
+msgstr "Non c'è posto"
+
+msgid "Paste a partition"
+msgstr "Incolla una partizione"
+
+msgid "%s “%s”, from %s"
+msgstr "%s «%s», da %s"
+
+msgid "%s, from %s"
+msgstr "%s, da %s"
+
+msgid "A new partition is made in the free space. The others on %s are not touched."
+msgstr "Nello spazio libero nasce una partizione nuova. Le altre di %s non vengono toccate."
+
+msgid "The same size (%s)"
+msgstr "La stessa dimensione (%s)"
+
+msgid "The copy is as large as the original."
+msgstr "La copia è grande quanto l'originale."
+
+msgid "All the free space (%s)"
+msgstr "Tutto lo spazio libero (%s)"
+
+msgid "The partition takes all that space. An ext4 or an NTFS grows with it; the other kinds keep their size inside, and can be grown later."
+msgstr "La partizione prende tutto quello spazio. Un ext4 o un NTFS si allarga con lei; gli altri tipi dentro restano della loro dimensione, e si allargano dopo."
+
+msgid "Not on the same disk: the copy and the original would be taken one for the other."
+msgstr "Non sullo stesso disco: la copia e l'originale verrebbero scambiate l'una per l'altro."
+
+msgid "Only when the copy takes the place of the original. Two partitions with the same identifier (UUID) on one computer are taken one for the other: by default the copy gets a new one."
+msgstr "Solo se la copia prende il posto dell'originale. Due partizioni con lo stesso identificativo (UUID) nello stesso computer vengono scambiate l'una per l'altra: di norma la copia ne riceve uno nuovo."
+
+msgid "Keep the identifiers of the original"
+msgstr "Tieni gli identificativi dell'originale"
+
+msgid "It does not fit: %s takes %s, and this free space is %s."
+msgstr "Non ci sta: %s occupa %s, e questo spazio libero è di %s."
+
+msgid "Copy the disk or the partition that is chosen (Ctrl+C)"
+msgstr "Copia il disco o la partizione scelta (Ctrl+C)"
+
+msgid "Put what was copied on the disk that is chosen (Ctrl+V)"
+msgstr "Mette quello che è stato copiato sul disco scelto (Ctrl+V)"
+
+msgid "Unmount"
+msgstr "Smonta"
+
+msgid "Mount"
+msgstr "Monta"
+
+msgid "Change label and name…"
+msgstr "Cambia etichetta e nome…"
+
+msgid "Delete this partition…"
+msgstr "Elimina questa partizione…"
+
+msgid "New partition here…"
+msgstr "Nuova partizione qui…"
+
+msgid "Unmount and disconnect this disk"
+msgstr "Smonta e scollega questo disco"
+
+msgid "_Delete %s"
+msgstr "_Elimina %s"
+
+msgid "%s is mounted on %s. Unmount it first (right click on it), then try again."
+msgstr "%s è montata su %s. Prima smontala (tasto destro su di lei), poi riprova."
+
+msgid "It could not be done"
+msgstr "Non è stato possibile"
+
+msgid "udisksctl is not installed: it is the program that mounts and disconnects.\n\nsudo apt install udisks2"
+msgstr "udisksctl non è installato: è il programma che monta e scollega.\n\nsudo apt install udisks2"
+
+msgid "No partition is chosen"
+msgstr "Nessuna partizione scelta"
+
+msgid "Click on a partition first."
+msgstr "Fai prima clic su una partizione."
+
+msgid "%s is mounted on %s."
+msgstr "%s è montata su %s."
+
+msgid "It is mounted already"
+msgstr "È già montata"
+
+msgid "Mounting…"
+msgstr "Monto…"
+
+msgid "It is not mounted"
+msgstr "Non è montata"
+
+msgid "Unmounting…"
+msgstr "Smonto…"
+
+msgid "Click on a disk first."
+msgstr "Fai prima clic su un disco."
+
+msgid "That disk cannot be disconnected"
+msgstr "Quel disco non si può scollegare"
+
+msgid "The running system is on it."
+msgstr "Sopra c'è il sistema in uso."
+
+msgid "Disconnecting…"
+msgstr "Scollego…"
+
+msgid "Click on the free space of a disk first."
+msgstr "Fai prima clic sullo spazio libero di un disco."
+
+msgid "%s has no free space: delete a partition first, or choose another disk."
+msgstr "%s non ha spazio libero: elimina prima una partizione, o scegli un altro disco."
+
+msgid "New partition"
+msgstr "Nuova partizione"
+
+msgid "The disk, as it will be after"
+msgstr "Il disco, come sarà dopo"
+
+msgid "No filesystem"
+msgstr "Nessun filesystem"
+
+msgid "Filesystem"
+msgstr "Filesystem"
+
+msgid "Label"
+msgstr "Etichetta"
+
+msgid "MB, of %s free"
+msgstr "MB, su %s liberi"
+
+msgid "Size"
+msgstr "Dimensione"
+
+msgid "The other partitions of %s are not touched."
+msgstr "Le altre partizioni di %s non vengono toccate."
+
+msgid "Change a partition"
+msgstr "Modifica una partizione"
+
+msgid "Label of the filesystem"
+msgstr "Etichetta del filesystem"
+
+msgid "Name of the partition"
+msgstr "Nome della partizione"
+
+msgid "The label is what a file manager shows for it. The name is written in the partition table (GPT only). What is in the partition is not touched; its size is not changed here."
+msgstr "L'etichetta è il nome che mostra il gestore dei file. Il nome sta nella tabella delle partizioni (solo GPT). Il contenuto della partizione non viene toccato; la dimensione non si cambia qui."
+
+msgid "Nothing was changed."
+msgstr "Non è stato cambiato niente."
+
+msgid "New, in the free space…"
+msgstr "Nuova, nello spazio libero…"
+
+msgid "Delete…"
+msgstr "Elimina…"
+
+msgid "Partition"
+msgstr "Partizione"
+
+msgid "What can be done with the partition, or the free space, that is chosen"
+msgstr "Cosa si può fare con la partizione, o lo spazio libero, che è scelto"
+
+msgid "Copy the whole disk"
+msgstr "Copia il disco intero"
+
+msgid "Make an image of it…"
+msgstr "Fanne un'immagine…"
+
+msgid "Write an image on it…"
+msgstr "Scrivici sopra un'immagine…"
+
+msgid "Unmount and disconnect"
+msgstr "Smonta e scollega"
+
+msgid "Disk"
+msgstr "Disco"
+
+msgid "What can be done with the disk that is chosen"
+msgstr "Cosa si può fare con il disco scelto"
+
+msgid "Image to image…"
+msgstr "Da immagine a immagine…"
+
+msgid "More"
+msgstr "Altro"
+
+msgid "Paste here: this disk is smaller, the partitions with data would be made smaller to fit."
+msgstr "Incolla qui: questo disco è più piccolo, le partizioni con i dati verrebbero ristrette per starci."
+
+msgid "Too small: even with its partitions made smaller, %s needs about %s."
+msgstr "Troppo piccolo: anche restringendo le partizioni, a %s servono circa %s."
+
+msgid "%s from %s to %s"
+msgstr "%s da %s a %s"
+
+msgid "This disk is smaller, so the partitions with data are made smaller: %s. They keep every file. The other partitions keep their size, and %s is not touched."
+msgstr "Questo disco è più piccolo, quindi le partizioni con i dati vengono ristrette: %s. Tengono tutti i file. Le altre partizioni restano della loro dimensione, e %s non viene toccato."
+
+msgid "This disk is smaller: the partitions are put one after the other, each of the size it has. %s is not touched."
+msgstr "Questo disco è più piccolo: le partizioni vengono messe una dopo l'altra, ognuna della sua dimensione. %s non viene toccato."
+
+msgid "Only what is in use is read, so it is faster. Names and identifiers (UUID) stay the same. The disk may be smaller: the partitions with data are then made smaller."
+msgstr "Si legge solo quello che è in uso, quindi è più veloce. Nomi e identificativi (UUID) restano gli stessi. Il disco può essere più piccolo: in quel caso le partizioni con i dati vengono ristrette."
+
+msgid "It does not fit. %s"
+msgstr "Non ci sta. %s"
+
+msgid "The tool could not be asked how the partitions can fit: it takes the rights of the administrator, and manzolo-disk-clone 2.11.0 or later."
+msgstr "Non è stato possibile chiedere allo strumento come far stare le partizioni: servono i diritti di amministratore e manzolo-disk-clone 2.11.0 o successivo."
+
+msgid "It does not fit: even with the partitions made as small as what they hold, about %s are needed, and this disk has %s."
+msgstr "Non ci sta: anche con le partizioni ristrette a quello che contengono servono circa %s, e questo disco ha %s."
+
+msgid "Measuring how small the partitions can be made…"
+msgstr "Misuro di quanto si possono restringere le partizioni…"

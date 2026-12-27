@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Manzolo</vendor>
+  <action id="it.manzolo.Disks.clone">
+    <description>Read and write disks with manzolo-disk-clone</description>
+    <description xml:lang="it">Leggere e scrivere i dischi con manzolo-disk-clone</description>
+    <message>Reading and writing whole disks takes the rights of the administrator</message>
+    <message xml:lang="it">Per leggere e scrivere dischi interi servono i diritti di amministratore</message>
+    <icon_name>it.manzolo.Disks</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/manzolo-disk-clone</annotate>
+  </action>
+</policyconfig>

@@ -1,0 +1,40 @@
+/* diskview.h - a disk drawn as a bar: its partitions by where they are and
+ * how large, each filled for what is in use in it. */
+#ifndef MANZOLO_DISKS_DISKVIEW_H
+#define MANZOLO_DISKS_DISKVIEW_H
+
+#include <gtk/gtk.h>
+
+#include "model.h"
+
+/* The disk is not copied: it must live as long as the widget shows it. */
+GtkWidget    *md_disk_view_new (const MdDisk *disk);
+const MdDisk *md_disk_view_get_disk (GtkWidget *view);
+/* The one the next action is about. */
+void          md_disk_view_set_selected (GtkWidget *view, gboolean selected);
+gboolean      md_disk_view_get_selected (GtkWidget *view);
+/* The one that was copied, and waits to be pasted. */
+void          md_disk_view_set_copied (GtkWidget *view, gboolean copied);
+/* A few words under the bar, or NULL: what a paste here would do. */
+void          md_disk_view_set_note (GtkWidget *view, const gchar *note,
+                                     gboolean warning);
+/* The piece of the disk that is chosen, by the byte it begins at; -1: none,
+ * the disk as a whole. */
+void          md_disk_view_set_piece (GtkWidget *view, gint64 start);
+/* The partition that was copied, by name, or NULL. */
+void          md_disk_view_set_copied_partition (GtkWidget *view,
+                                                 const gchar *name);
+/* The piece drawn at that point of the widget (a partition or free space),
+ * or NULL. It lives as long as the widget. */
+const MdSegment *md_disk_view_segment_at (GtkWidget *view, gdouble x,
+                                          gdouble y);
+/* The partition drawn at that point of the widget, or NULL. */
+const MdPartition *md_disk_view_partition_at (GtkWidget *view, gdouble x,
+                                              gdouble y);
+
+/* The colour of a kind of filesystem (NULL: nothing known). */
+void         md_type_colour (const gchar *type, GdkRGBA *colour);
+/* The kinds that have a colour of their own, for the legend; NULL ends. */
+extern const gchar * const md_types_with_colour[];
+
+#endif

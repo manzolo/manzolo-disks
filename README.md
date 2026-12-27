@@ -1,0 +1,90 @@
+# Manzolo Disks
+
+Disks drawn as they are, to copy and to make images of. A window in C and
+GTK3 in front of [manzolo-disk-clone](https://github.com/manzolo/BashCollection/tree/main/disk/disk-cloner),
+which does the work.
+
+Every disk is a bar: its partitions by where they are and how large, each
+filled for what is in use in it, the space of no partition left empty.
+
+- **Copy and paste a disk.** Click on a disk, *Copy*; click on another,
+  *Paste*. Before anything is asked, every other disk says what a paste on it
+  would do: it fits, it is smaller but the partitions fit, it is too small.
+  The box of the paste shows the disk as it will be after.
+  - *Partition by partition*: only what is in use is read; names and
+    identifiers (UUID) stay the same; the disk may be smaller.
+  - *On a disk too small for the partitions as they are*, those with data
+    (ext4, NTFS) are made smaller to fit, in proportion to the free space
+    each has and never below what it holds; EFI, MSR, recovery and swap
+    keep their size. The box shows which ones, from how much to how much,
+    and the disk as it will be. The disk that is copied is not touched. If
+    it cannot be done the reason is told: a Windows that was not shut down
+    for real (fast startup), for one.
+  - *Every byte*: the whole disk, compared after.
+- **Copy and paste a partition.** Click on a partition, *Copy*; click on the
+  free space of a disk (the same one too), *Paste*; or drag it there. A new
+  partition of the same kind and name is made in that space, of the same size
+  or as large as the space, and nothing else on the disk is touched. The copy
+  gets identifiers of its own, so that the two can stay on one computer; they
+  can be kept, for a copy that takes the place of the original.
+- **New, deleted, renamed.** A right click on the free space makes a
+  partition in it, with a filesystem (ext4, NTFS, FAT32, exFAT, Btrfs, XFS,
+  swap) or none, of the size that is told. A right click on a partition
+  deletes it, or changes the label of its filesystem and its name in the GPT;
+  what is in it is not touched.
+- **Mount, unmount, disconnect.** A right click on a partition mounts it or
+  unmounts it; on a disk, *Unmount and disconnect* unmounts all of it and
+  switches it off, for a USB disk to be unplugged. This is done by udisks, as
+  the file manager does. A disk with something mounted is never changed:
+  unmount first.
+- **Disk to image**: QCOW2, VHD, VMDK, VDI, RAW; only what is in use, or
+  every byte.
+- **Image to disk**, a smaller one too if the partitions fit.
+- **Image to image**, in another format.
+
+Nothing is written before the question of the tool is shown, with its own
+words, and answered: a yes is for that question on those disks, not for
+another. The disk of the running system is never written. A work in course
+can be stopped.
+
+## Install
+
+```bash
+sudo apt install ./manzolo-disks_0.3.0_amd64.deb
+sudo apt install manzolo-disk-clone        # 2.11.0 or later
+```
+
+Reading and writing whole disks takes the rights of the administrator: the
+program asks for them through `pkexec` (or `sudo`, where it asks nothing, as
+on a rescue system).
+
+## Build
+
+```bash
+sudo apt install build-essential meson ninja-build pkg-config libgtk-3-dev
+make build        # ./build/manzolo-disks
+make test         # the tests; the window too, where broadwayd is (libgtk-3-bin)
+make deb          # the package, built and tested in a Debian 13 container
+make deb-check    # installed and started in clean Debian 13 and Ubuntu 26.04
+```
+
+## Tests
+
+- `tests/test-model.c`, `tests/test-engine.c`: what is read of the tool, what
+  is asked to it, a whole run and a stop.
+- `tests/gui-snapshot.sh`: the real window on a display nobody sees, driven
+  as a person would, a picture saved at every step, in English and Italian.
+- All of them talk to `tests/fake-tool.sh` (and, to mount, to
+  `tests/fake-udisks.sh`), a tool that only talks, of disks
+  that are nowhere: **no test reads or writes a disk**.
+- `tests/gui-drive.c` drives the same window from the command line with the
+  real tool: for a virtual machine made for it, with disks to throw away.
+
+## Languages
+
+English, and Italian (`po/it.po`). `MANZOLO_DISKS_LANGUAGE=en` forces one.
+The words of the tool, in its questions and its answers, are English.
+
+## License
+
+MIT.
