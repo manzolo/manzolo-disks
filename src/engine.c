@@ -307,6 +307,15 @@ struct _MdRun {
 
 static void read_more (MdRun *run);
 
+/* /sys, or the folder a test has put in its place. */
+const gchar *
+md_sys_root (void)
+{
+  const gchar *root = g_getenv ("MANZOLO_DISKS_SYS");
+
+  return root != NULL && root[0] != '\0' ? root : "/sys";
+}
+
 /* The tool runs as root: only root can tell it to stop. A child of ours, not
  * one that g_spawn_async leaves alone: pkexec refuses who has no parent. */
 static void
@@ -518,7 +527,7 @@ gchar *
 md_disk_sequence (const gchar *disk)
 {
   gchar *base = g_path_get_basename (disk);
-  gchar *path = g_build_filename ("/sys/block", base, "diskseq", NULL);
+  gchar *path = g_build_filename (md_sys_root (), "block", base, "diskseq", NULL);
   gchar *text = NULL;
 
   if (g_file_get_contents (path, &text, NULL, NULL))

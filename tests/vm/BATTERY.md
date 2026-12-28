@@ -20,11 +20,11 @@ hand and the eye (xdotool; AT-SPI only to read), `battery.py` the scenarios.
 | `language` | changed ten times from the open menu, with something copied, during a reading, with the keyboard only, with settings that cannot be written, and found again at the next start | 1.5 |
 | `menus` | each one closed with Esc, with a click elsewhere and with its button; the right button on a partition, on free space, on a disk, and **while the disks are read again**, well or badly; F5 and a double click with a menu open | 1.5 |
 | `disks` | a disk on another by partition, by byte, on a smaller one (ext4 made smaller), dragged with the mouse | 3 |
-| `parts` | FAT, ext4 and NTFS in free space, same size and all the space, identifiers kept or new, no room, same disk | 2 |
+| `parts` | FAT, ext4 and NTFS in free space, same size and all the space, identifiers kept or new, a disk smaller than the partition (made smaller there), no room, same disk | 3 |
 | `tables` | a new partition of each of the seven kinds, with labels that are hard to write; label and name changed; one deleted between others | 1.5 |
 | `images` | a disk (what is in use, every byte) and a partition (qcow2, VHD, raw) to an image, back on a disk, image to image, a name already taken, a file that is no image; **another disk under the same name** while the box of the files is open; the tool gone under a box | 6 |
 | `answers` | Cancel, Esc and Enter to a question write nothing; Alt+F4 during a work; Stop, and again after it; a double click | 3.5 |
-| `mounts` | a stick mounted, unmounted, in use, disconnected; a disk inside the computer cannot be | 0.5 |
+| `mounts` | a stick mounted, unmounted, in use (a program in it, a file of it used as a disk: what is said, and what to do), disconnected; a disk inside the computer cannot be | 1 |
 | `world` | a disk pulled out while it is copied or at the question, mounted by somebody else meanwhile, the disk of the system, the tool missing, the tool failing | 2.5 |
 | `odd` | twenty partitions, MBR with logical ones, LUKS, LVM, swap, a 640x480 window that scrolls | 4.5 |
 

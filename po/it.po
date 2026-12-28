@@ -312,9 +312,6 @@ msgstr "Fai clic sullo spazio libero di un disco, poi Incolla: la partizione cop
 msgid "That disk is in use"
 msgstr "Quel disco è in uso"
 
-msgid "%s takes %s, and the largest free space of %s is %s."
-msgstr "%s occupa %s, e lo spazio libero più grande di %s è %s."
-
 msgid "%s takes %s, and %s has no free space."
 msgstr "%s occupa %s, e %s non ha spazio libero."
 
@@ -569,3 +566,39 @@ msgstr "Lingua"
 
 msgid "The language could not be written in the settings: it is for this time only."
 msgstr "Non è stato possibile scrivere la lingua nelle impostazioni: vale solo per questa volta."
+
+msgid "Measuring how small the partition can be made…"
+msgstr "Misuro di quanto si può restringere la partizione…"
+
+msgid "The tool could not measure it: it takes manzolo-disk-clone 2.13.0 or later."
+msgstr "Lo strumento non è riuscito a misurarla: serve manzolo-disk-clone 2.13.0 o successivo."
+
+msgid "Its free space is smaller (%s): Paste measures whether the partition fits when made smaller."
+msgstr "Il suo spazio libero è più piccolo (%s): Incolla misura se la partizione ci sta rimpicciolita."
+
+msgid "Made smaller: all the free space (%s)"
+msgstr "Rimpicciolita: tutto lo spazio libero (%s)"
+
+msgid "A swap area holds nothing to keep: a smaller one is made."
+msgstr "Un'area di swap non ha niente da conservare: se ne fa una più piccola."
+
+msgid "It fits: %s are in use. The filesystem is made smaller on the copy, with every file; %s is only read."
+msgstr "Ci sta: sono in uso %s. Il filesystem viene rimpicciolito sulla copia, con tutti i file; %s viene solo letta."
+
+msgid "It does not fit: %s takes %s, and this free space is %s. %s"
+msgstr "Non ci sta: %s occupa %s, e questo spazio libero è di %s. %s"
+
+msgid "That partition"
+msgstr "Quella partizione"
+
+msgid "It is in use"
+msgstr "È in uso"
+
+msgid "%s is in use, and cannot be unmounted now.\n\nSomething that is running stands on it. That is so when this system was started from a file on that disk, as from a Ventoy disk: then it stays in use until the computer is shut down. Shut down, and unplug it after.\n\nWhat the system said: %s"
+msgstr "%s è in uso, e adesso non si può smontare.\n\nQualcosa che sta girando poggia su di lei. Succede quando questo sistema è stato avviato da un file di quel disco, come da un disco Ventoy: allora resta in uso finché il computer non viene spento. Spegni, e scollegalo dopo.\n\nCosa ha detto il sistema: %s"
+
+msgid "%s is in use, and cannot be unmounted now.\n\nA program has one of its files or folders open: a file manager showing it, a terminal standing in one of its folders, a copy still going. Close it, then try again.\n\nWhat the system said: %s"
+msgstr "%s è in uso, e adesso non si può smontare.\n\nUn programma ha aperto uno dei suoi file o delle sue cartelle: un gestore di file che la mostra, un terminale fermo in una sua cartella, una copia ancora in corso. Chiudilo, poi riprova.\n\nCosa ha detto il sistema: %s"
+
+msgid "Made smaller, it needs %s at least: %s are in use, and its filesystem needs room to be moved."
+msgstr "Rimpicciolita le servono almeno %s: sono in uso %s, e al filesystem serve spazio per essere spostato."

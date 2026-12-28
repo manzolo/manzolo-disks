@@ -39,7 +39,11 @@ filled for what is in use in it, the space of no partition left empty.
 - **Copy and paste a partition.** Click on a partition, *Copy*; click on the
   free space of a disk (the same one too), *Paste*; or drag it there. A new
   partition of the same kind and name is made in that space, of the same size
-  or as large as the space, and nothing else on the disk is touched. The copy
+  or as large as the space, and nothing else on the disk is touched. A space
+  smaller than the partition will do too, when what it holds fits: the tool
+  measures it, and an ext4 or an NTFS is made smaller on the copy, with every
+  file, while the original is only read (a swap area is made again). The other
+  kinds are not made smaller, and the box says why. The copy
   gets identifiers of its own, so that the two can stay on one computer; they
   can be kept, for a copy that takes the place of the original.
 - **New, deleted, renamed.** A right click on the free space makes a
@@ -69,8 +73,8 @@ can be stopped.
 ## Install
 
 ```bash
-sudo apt install ./manzolo-disks_0.4.2_amd64.deb
-sudo apt install manzolo-disk-clone        # 2.12.0 or later
+sudo apt install ./manzolo-disks_0.5.0_amd64.deb
+sudo apt install manzolo-disk-clone        # 2.13.0 or later
 ```
 
 Reading and writing whole disks takes the rights of the administrator: the

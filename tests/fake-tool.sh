@@ -29,7 +29,7 @@ list() {
   p disk /dev/sdb $((50 * G)) 512 gpt no 0 0 sata "${FAKE_SWAP:-S3EXAMPLE050}" "Zefiro SSD 50"
   p part /dev/sdb1 /dev/sdb 1 $M $((100 * M)) vfat $((30 * M)) - "EFI System" -
   p part /dev/sdb2 /dev/sdb 2 $((101 * M)) $((16 * M)) - - - "Microsoft reserved" -
-  p part /dev/sdb3 /dev/sdb 3 $((117 * M)) $((40 * G)) ntfs $((22 * G)) - "Microsoft basic data" Dati
+  p part /dev/sdb3 /dev/sdb 3 $((117 * M)) $((30 * G)) ntfs $((22 * G)) - "Microsoft basic data" Dati
   if [ ! -e "${FAKE_STATE:-/nowhere}/gone" ]; then
     p disk /dev/sdc $((20 * G)) 512 dos no 1 0 usb S4EXAMPLE020 "Libeccio Stick 20"
     p part /dev/sdc1 /dev/sdc 1 $M $((8 * G)) exfat $((3 * G)) "$(cat "${FAKE_STATE:-/nowhere}/mounted" 2>/dev/null || echo -)" - FOTO
@@ -80,6 +80,13 @@ if [ "$op" = plan ]; then
       p part 1 $M $((512 * M)) $((512 * M)) kept
       p part 2 $((513 * M)) $((222208 * M)) $((400 * G)) shrunk
       p part 3 $((222721 * M)) $((16 * G)) $((16 * G)) kept ;;
+    # one partition into a space smaller than it is: the root of the 250 fits in what is free
+    # on the 50 when made smaller, not on the stick
+    "/dev/sda2 /dev/sdb")
+      p plan shrink $((28728 * M)) $((18955 * M)) $((16786 * M)) $((16 * G)) ;;
+    "/dev/sda2 /dev/sdc")
+      p plan no "/dev/sda2 cannot be made as small as 10.9GB: it needs 17.6GB at least (16.0GB are in use, and its filesystem needs room to be moved)." $((16786 * M)) $((16 * G)) ;;
+    /dev/sd?[0-9]*" "*|/dev/nvme*p[0-9]*" "*) p plan no "a filesystem of this kind is not made smaller by this tool." ;;
     "/dev/sda /dev/sdc")
       p plan no "/dev/sdc is too small: with every partition as small as it can be made here, /dev/sda needs 21GB, and the disk has 20GB." ;;
     *) p plan as-it-is ;;
@@ -150,7 +157,8 @@ case $op in
     ;;
   partition)
     [ "$target" = /dev/nvme0n1 ] && fail "Critical Error" "ERROR: $target carries the running system (root, boot or swap)."
-    ask "Paste a partition" "Copy $source into the free space of $target?\n\nA new partition${size:+, as large as that space,} is made${place:+ from byte $place}. The other partitions of $target are not touched.${keep:+\n\nThe copy keeps the identifiers of the original.}\n\nContinue?"
+    smaller=''; [ "$source $target $size" = "/dev/sda2 /dev/sdb max" ] && smaller="\n\nThe copy is made SMALLER than $source. $source is only read."
+    ask "Paste a partition" "Copy $source into the free space of $target?\n\nA new partition${size:+, as large as that space,} is made${place:+ from byte $place}. The other partitions of $target are not touched.${keep:+\n\nThe copy keeps the identifiers of the original.}$smaller\n\nContinue?"
     copy "Pasting $source on $target..." back
     ev message "Success" "PARTITION PASTED!\n\nSource: $source\nCopy: on $target"
     ;;

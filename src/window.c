@@ -39,6 +39,7 @@ typedef struct {
   guint64    selected_size, selected_piece_size;
   gchar     *selected_part;
   gchar     *plan_source, *plan_target;
+  MdSegment  plan_space;    /* the free space a partition is measured for */
   gchar     *after;         /* what the line at the bottom says after the next
                              * reading of the disks */
 } Window;
@@ -142,6 +143,16 @@ copied_partition (Window *w, MdDisk **on)
 }
 
 /* The piece of the disk that is chosen, in `piece`; FALSE: none of it. */
+/* What the tool makes smaller on a copy, or makes again. It measures the
+ * rest: this only says whether it is worth asking. */
+static gboolean
+can_shrink (const MdPartition *part)
+{
+  return part->type != NULL &&
+         (g_str_has_prefix (part->type, "ext") || g_strcmp0 (part->type, "ntfs") == 0 ||
+          g_strcmp0 (part->type, "swap") == 0);
+}
+
 static gboolean
 chosen_piece (Window *w, const MdDisk *disk, MdSegment *piece)
 {
@@ -239,6 +250,13 @@ update_view (gpointer widget, gpointer data)
           gchar *room = md_size_text (md_free_room (disk, &space));
 
           note = g_strdup_printf (_("Paste here: there is free space for it (%s)."), room);
+          g_free (room);
+        }
+      else if (md_free_room (disk, &space) > 0 && can_shrink (part))
+        {
+          gchar *room = md_size_text (md_free_room (disk, &space));
+
+          note = g_strdup_printf (_("Its free space is smaller (%s): Paste measures whether the partition fits when made smaller."), room);
           g_free (room);
         }
       else
@@ -1355,44 +1373,131 @@ preview_show (GtkToggleButton *grow, gpointer data)
   gtk_widget_show (view);
 }
 
+/* What the tool said of a partition in a space smaller than it is. */
+typedef struct {
+  gboolean fits;
+  guint64  least, used;     /* bytes: how small it can be, what is in use */
+  gchar   *reason;          /* when it does not fit, or NULL */
+} Smaller;
+
+static void paste_partition_box (Window *w, const MdPartition *part, MdDisk *source,
+                                 MdDisk *target, MdSegment space, const Smaller *smaller);
+
+/* The tool has measured the partition: the box of the paste, with its answer. */
+static void
+partition_planned (gint status, gpointer data)
+{
+  Window            *w = data;
+  MdRun             *run = w->planning;
+  MdDisk            *on = NULL;
+  const MdPartition *part = copied_partition (w, &on);
+  MdDisk            *target = disk_named (w, w->plan_target);
+  Smaller            smaller = { FALSE, 0, 0, NULL };
+  gchar            **lines = g_strsplit (status == 0 ? md_run_output (run) : "", "\n", 2);
+  gchar            **fields = g_strsplit (lines[0] != NULL ? lines[0] : "", "\t", -1);
+  guint              n = g_strv_length (fields);
+
+  if (n >= 6 && g_strcmp0 (fields[0], "plan") == 0 && g_strcmp0 (fields[1], "shrink") == 0)
+    {
+      smaller.fits = TRUE;
+      smaller.least = g_ascii_strtoull (fields[4], NULL, 10);
+      smaller.used = g_ascii_strtoull (fields[5], NULL, 10);
+    }
+  else if (n >= 5 && g_strcmp0 (fields[0], "plan") == 0 && g_strcmp0 (fields[1], "no") == 0)
+    {
+      /* it can be made smaller, not as small as this: the numbers, in our words */
+      gchar *least = md_size_text (g_ascii_strtoull (fields[3], NULL, 10));
+      gchar *used = md_size_text (g_ascii_strtoull (fields[4], NULL, 10));
+
+      smaller.reason = g_strdup_printf (_("Made smaller, it needs %s at least: %s are in use, and its filesystem needs room to be moved."),
+                                        least, used);
+      g_free (least);
+      g_free (used);
+    }
+  else if (n >= 3 && g_strcmp0 (fields[0], "plan") == 0 && g_strcmp0 (fields[1], "no") == 0)
+    smaller.reason = g_strdup (fields[2]);
+  else
+    smaller.reason = g_strdup (_("The tool could not measure it: it takes manzolo-disk-clone 2.13.0 or later."));
+  g_strfreev (fields);
+  g_strfreev (lines);
+
+  w->planning = NULL;
+  md_run_free (run);
+  set_status (w, "");
+  if (part != NULL && target != NULL && g_strcmp0 (part->name, w->plan_source) == 0)
+    paste_partition_box (w, part, on, target, w->plan_space, &smaller);
+  g_free (smaller.reason);
+}
+
 /* A partition that was copied, into the free space of the disk chosen. */
 static void
 paste_partition (Window *w, const MdPartition *part, MdDisk *source)
 {
-  MdDisk            *target = disk_named (w, w->selected);
-  MdSegment          space;
+  MdDisk    *target = disk_named (w, w->selected);
+  MdSegment  space;
+
+  if (target == NULL)
+    {
+      say (w, GTK_MESSAGE_INFO, _("Choose where to paste"),
+           _("Click on the free space of a disk, then Paste: the partition that was copied goes there."));
+      return;
+    }
+  if (!can_be_changed (w, target))
+    return;
+  /* the free space that was clicked, or the first with room, or the largest */
+  if (!chosen_piece (w, target, &space) || space.partition != NULL)
+    if (!md_disk_free_for (target, part->size, &space) && md_free_room (target, &space) == 0)
+      {
+        gchar *what = partition_text (part), *size = md_size_text (part->size);
+        gchar *text = g_strdup_printf (_("%s takes %s, and %s has no free space."), what, size,
+                                       target->name);
+
+        say (w, GTK_MESSAGE_ERROR, _("There is no room for it"), text);
+        g_free (text);
+        g_free (what);
+        g_free (size);
+        return;
+      }
+  /* A space smaller than the partition: the tool measures how small its
+   * filesystem can be made, and the box is shown with what it says. */
+  if (md_free_room (target, &space) < part->size)
+    {
+      static const MdRunCallbacks callbacks = { NULL, NULL, NULL, partition_planned };
+      gchar *at = g_strdup_printf ("%" G_GUINT64_FORMAT, space.start);
+      gchar *arguments[] = { "--plan", "--source", part->name, "--target", target->name,
+                             "--at", at, NULL };
+
+      g_free (w->plan_source);
+      g_free (w->plan_target);
+      w->plan_source = g_strdup (part->name);
+      w->plan_target = g_strdup (target->name);
+      w->plan_space = space;
+      w->plan_space.partition = NULL;
+      set_status (w, _("Measuring how small the partition can be made…"));
+      w->planning = md_run_start (arguments, &callbacks, w, NULL);
+      g_free (at);
+      if (w->planning != NULL)
+        return;
+      set_status (w, "");
+    }
+  paste_partition_box (w, part, source, target, space, NULL);
+}
+
+static void
+paste_partition_box (Window *w, const MdPartition *part, MdDisk *source, MdDisk *target,
+                     MdSegment space, const Smaller *smaller)
+{
   GtkWidget         *dialog, *box, *holder, *same, *grow, *keep, *label;
   gchar             *what = partition_text (part), *size = md_size_text (part->size);
   gchar             *text, *room_text;
   guint64            room;
   gint               answer;
   gboolean           keep_ids, grown;
+  gboolean           shrinks;
 
-  if (target == NULL)
-    {
-      say (w, GTK_MESSAGE_INFO, _("Choose where to paste"),
-           _("Click on the free space of a disk, then Paste: the partition that was copied goes there."));
-      goto out;
-    }
-  if (!can_be_changed (w, target))
-    goto out;
-  /* the free space that was clicked, or the first with room */
-  if (!chosen_piece (w, target, &space) || space.partition != NULL)
-    if (!md_disk_free_for (target, part->size, &space))
-      {
-        room_text = md_size_text (md_free_room (target, &space));
-        text = space.size > 0
-            ? g_strdup_printf (_("%s takes %s, and the largest free space of %s is %s."),
-                               what, size, target->name, room_text)
-            : g_strdup_printf (_("%s takes %s, and %s has no free space."), what, size,
-                               target->name);
-        say (w, GTK_MESSAGE_ERROR, _("There is no room for it"), text);
-        g_free (text);
-        g_free (room_text);
-        goto out;
-      }
   room = md_free_room (target, &space);
   room_text = md_size_text (room);
+  shrinks = room < part->size && smaller != NULL && smaller->fits && smaller->least <= room;
 
   dialog = gtk_dialog_new_with_buttons (_("Paste a partition"), GTK_WINDOW (w->window),
                                         GTK_DIALOG_MODAL,
@@ -1432,15 +1537,36 @@ paste_partition (Window *w, const MdPartition *part, MdDisk *source)
   text = g_strdup_printf (_("The same size (%s)"), size);
   same = choice (NULL, text, _("The copy is as large as the original."));
   g_free (text);
-  text = g_strdup_printf (_("All the free space (%s)"), room_text);
-  grow = choice (same, text,
-                 _("The partition takes all that space. An ext4 or an NTFS grows with it; the other kinds keep their size inside, and can be grown later."));
+  if (shrinks)
+    {
+      gchar *used = md_size_text (smaller->used), *about;
+
+      text = g_strdup_printf (_("Made smaller: all the free space (%s)"), room_text);
+      about = g_strcmp0 (part->type, "swap") == 0
+          ? g_strdup (_("A swap area holds nothing to keep: a smaller one is made."))
+          : g_strdup_printf (_("It fits: %s are in use. The filesystem is made smaller on the copy, with every file; %s is only read."),
+                             used, part->name);
+      grow = choice (same, text, about);
+      g_free (about);
+      g_free (used);
+    }
+  else
+    {
+      text = g_strdup_printf (_("All the free space (%s)"), room_text);
+      grow = choice (same, text,
+                     _("The partition takes all that space. An ext4 or an NTFS grows with it; the other kinds keep their size inside, and can be grown later."));
+    }
   g_free (text);
   gtk_box_pack_start (GTK_BOX (box), same, FALSE, FALSE, 4);
   gtk_box_pack_start (GTK_BOX (box), grow, FALSE, FALSE, 0);
   g_signal_connect (grow, "toggled", G_CALLBACK (preview_show), holder);
   preview_show (GTK_TOGGLE_BUTTON (grow), holder);
-  if (room < part->size + 1024 * 1024)
+  if (shrinks)
+    {
+      gtk_widget_set_sensitive (same, FALSE);
+      gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (grow), TRUE);
+    }
+  else if (room < part->size + 1024 * 1024)
     gtk_widget_set_sensitive (grow, FALSE);
 
   keep = gtk_check_button_new ();
@@ -1465,13 +1591,16 @@ paste_partition (Window *w, const MdPartition *part, MdDisk *source)
   gtk_widget_set_sensitive (keep, source != target);
   gtk_box_pack_start (GTK_BOX (box), keep, FALSE, FALSE, 6);
 
-  if (room < part->size)
+  if (room < part->size && !shrinks)
     {
       GtkWidget *warning = gtk_label_new (NULL);
       gchar     *markup;
 
-      text = g_strdup_printf (_("It does not fit: %s takes %s, and this free space is %s."),
-                              what, size, room_text);
+      text = smaller != NULL && smaller->reason != NULL
+          ? g_strdup_printf (_("It does not fit: %s takes %s, and this free space is %s. %s"),
+                             what, size, room_text, smaller->reason)
+          : g_strdup_printf (_("It does not fit: %s takes %s, and this free space is %s."),
+                             what, size, room_text);
       markup = g_markup_printf_escaped ("<span foreground=\"#c62828\"><b>%s</b></span>", text);
       gtk_label_set_markup (GTK_LABEL (warning), markup);
       gtk_label_set_xalign (GTK_LABEL (warning), 0);
@@ -1501,7 +1630,6 @@ paste_partition (Window *w, const MdPartition *part, MdDisk *source)
       job->keep_ids = keep_ids;
       md_window_start (w->window, job);
     }
-out:
   g_free (what);
   g_free (size);
 }
@@ -1763,13 +1891,112 @@ typedef struct {
 
 static void chore_next (Chore *chore);
 
+/* Something stands on that partition or on its disk (a volume of the device
+ * mapper, a loop): so does a system started from a file that is on it, as
+ * one started from a Ventoy disk. */
+static gboolean
+stood_on (Window *w, const gchar *device)
+{
+  gchar       *base = g_path_get_basename (device);
+  gchar       *link = g_build_filename (md_sys_root (), "class/block", base, NULL);
+  gchar       *real = g_file_read_link (link, NULL);
+  gchar       *paths[2] = { g_build_filename (link, "holders", NULL), NULL };
+  gchar       *mark = g_build_filename (link, "partition", NULL);
+  gchar       *loops = g_build_filename (md_sys_root (), "block", NULL);
+  const gchar *mount = NULL, *name;
+  GDir        *dir;
+  gboolean     found = FALSE;
+  guint        i, j;
+
+  /* a file of it that is used as a disk (a loop): where it is mounted says so */
+  for (i = 0; w->disks != NULL && i < w->disks->len; i++)
+    {
+      const MdDisk *disk = g_ptr_array_index (w->disks, i);
+
+      for (j = 0; j < disk->partitions->len; j++)
+        {
+          const MdPartition *p = g_ptr_array_index (disk->partitions, j);
+
+          if (g_strcmp0 (p->name, device) == 0)
+            mount = p->mount;
+        }
+    }
+  dir = mount != NULL ? g_dir_open (loops, 0, NULL) : NULL;
+  while (dir != NULL && !found && (name = g_dir_read_name (dir)) != NULL)
+    {
+      gchar *file = g_build_filename (loops, name, "loop", "backing_file", NULL), *backing = NULL;
+
+      if (g_str_has_prefix (name, "loop") && g_file_get_contents (file, &backing, NULL, NULL))
+        found = g_str_has_prefix (backing, mount) &&
+                (backing[strlen (mount)] == '/' || g_str_has_suffix (mount, "/"));
+      g_free (backing);
+      g_free (file);
+    }
+  if (dir != NULL)
+    g_dir_close (dir);
+  g_free (loops);
+
+  /* ../../devices/…/sdd/sdd1: the disk is the folder it is in */
+  if (real != NULL && g_file_test (mark, G_FILE_TEST_EXISTS))
+    {
+      gchar *whole = g_path_get_dirname (real), *disk = g_path_get_basename (whole);
+
+      paths[1] = g_build_filename (md_sys_root (), "class/block", disk, "holders", NULL);
+      g_free (whole);
+      g_free (disk);
+    }
+  for (i = 0; i < 2 && !found; i++)
+    {
+      dir = paths[i] != NULL ? g_dir_open (paths[i], 0, NULL) : NULL;
+      found = dir != NULL && g_dir_read_name (dir) != NULL;
+      if (dir != NULL)
+        g_dir_close (dir);
+    }
+  g_free (mark);
+  g_free (paths[0]);
+  g_free (paths[1]);
+  g_free (real);
+  g_free (link);
+  g_free (base);
+  return found;
+}
+
+/* udisks says "target is busy" and no more: what it means, and what to do.
+ * Its own words come after, for who wants them. NULL: not that problem. */
+static gchar *
+busy_text (Window *w, const gchar *problem)
+{
+  const gchar *at = strstr (problem, "/dev/");
+  gchar       *device, *text;
+  gsize        n;
+
+  if (strstr (problem, "DeviceBusy") == NULL && strstr (problem, "is busy") == NULL)
+    return NULL;
+  n = at != NULL ? strcspn (at, ": \n") : 0;
+  device = n > 0 ? g_strndup (at, n) : g_strdup (_("That partition"));
+  if (n > 0 && stood_on (w, device))
+    text = g_strdup_printf (_("%s is in use, and cannot be unmounted now.\n\nSomething that is running stands on it. That is so when this system was started from a file on that disk, as from a Ventoy disk: then it stays in use until the computer is shut down. Shut down, and unplug it after.\n\nWhat the system said: %s"),
+                            device, problem);
+  else
+    text = g_strdup_printf (_("%s is in use, and cannot be unmounted now.\n\nA program has one of its files or folders open: a file manager showing it, a terminal standing in one of its folders, a copy still going. Close it, then try again.\n\nWhat the system said: %s"),
+                            device, problem);
+  g_free (device);
+  return text;
+}
+
 static void
 chore_end (Chore *chore, const gchar *problem)
 {
   Window *w = chore->w;
+  gchar  *busy = problem != NULL ? busy_text (w, problem) : NULL;
 
   w->chore = NULL;
-  if (problem != NULL)
+  if (busy != NULL)
+    {
+      say (w, GTK_MESSAGE_ERROR, _("It is in use"), busy);
+      g_free (busy);
+    }
+  else if (problem != NULL)
     say (w, GTK_MESSAGE_ERROR, _("It could not be done"), problem);
   else if (chore->said != NULL && chore->said[0] != '\0')
     {

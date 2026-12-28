@@ -1,5 +1,5 @@
 project('manzolo-disks', 'c',
-  version: '0.4.2',
+  version: '0.5.0',
   license: 'MIT',
   meson_version: '>= 0.56',
   default_options: [

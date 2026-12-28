@@ -568,7 +568,8 @@ tick (gpointer data)
       gtk_dialog_response (GTK_DIALOG (box), GTK_RESPONSE_CANCEL);
       next ();
       break;
-    case 34:    /* a disk chosen whole: the first free space with room, or a no */
+    case 34:    /* a disk chosen whole, its free space smaller than the partition:
+                 * the tool measures it, and it fits when made smaller */
       if (!idle () || toplevel_named ("md-paste-partition") != NULL)
         break;
       CHECK (md_window_select (window, "/dev/sdb"));
@@ -576,8 +577,22 @@ tick (gpointer data)
       next ();
       break;
     case 35:
-      if (close_message ("19-no-room.png", _("There is no room for it"), "/dev/sdb"))
-        next ();
+      if ((box = seen ("md-paste-partition")) == NULL || ticks_in_step < 3)
+        break;
+      CHECK (gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (named (box, "md-grow"))));
+      inner = gtk_dialog_get_widget_for_response (GTK_DIALOG (box), GTK_RESPONSE_OK);
+      CHECK (gtk_widget_get_sensitive (inner));
+      shot (box, "19-partition-made-smaller.png");
+      gtk_dialog_response (GTK_DIALOG (box), GTK_RESPONSE_OK);
+      step = 100;
+      ticks_in_step = 0;
+      break;
+    case 100:   /* and the tool is asked for all that space, and says it is made smaller */
+      if (answer_question (NULL, "The copy is made SMALLER than /dev/sda2", GTK_RESPONSE_CANCEL))
+        {
+          step = 36;
+          ticks_in_step = 0;
+        }
       break;
     case 36:    /* on its own disk: never with the same identifiers */
       if (!idle ())
