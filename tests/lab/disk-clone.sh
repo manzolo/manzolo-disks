@@ -13,7 +13,7 @@
 #
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
-TOOL=${TOOL:-$SRC/disk/disk-cloner/manzolo-disk-clone.sh}
+TOOL=${TOOL:-$SRC/tool/manzolo-disk-clone.sh}
 # shellcheck disable=SC2034  # read by disk-clone.cases
 DEB=$(by DEB) OUT=$(by OUT) MIX=$(by MIX) TWO=$(by TWO) LIT=$(by LIT) NVA=$(by NVA) NVB=$(by NVB)
 mkdir -p /work && cd /work || exit 1

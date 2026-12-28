@@ -1,6 +1,6 @@
 #!/bin/bash
 # PKG_NAME: manzolo-disk-clone
-# PKG_VERSION: 2.14.0
+# PKG_VERSION: 3.0.0
 # PKG_SECTION: admin
 # PKG_PRIORITY: optional
 # PKG_ARCHITECTURE: all
@@ -19,7 +19,7 @@
 #  - GPT and MBR partition table support
 #  - Dry-run mode for testing
 #  - Uses partclone for efficient space usage
-# PKG_HOMEPAGE: https://github.com/manzolo/BashCollection
+# PKG_HOMEPAGE: https://github.com/manzolo/manzolo-disks
 set -euo pipefail
 
 # ╔══════════════════════════════════════════════╗

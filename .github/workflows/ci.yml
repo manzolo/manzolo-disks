@@ -1,0 +1,54 @@
+# What can be tried without disks: the tool with every command that writes replaced, the window on a
+# display nobody sees, the two packages built and installed. The copies themselves are tried in
+# virtual machines, on the author's computer: tests/lab/run.sh and tests/vm/run.sh.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tool:
+    name: The tool (syntax, ShellCheck, tests without devices)
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install what the tests use
+        # update first: the package index of the runner image can name versions the archive no longer has
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck gdisk dosfstools parted util-linux file qemu-utils jq dialog
+      - name: Syntax
+        run: for f in tool/manzolo-disk-clone.sh tool/manzolo-disk-clone/*.sh tests/tool/*.sh tests/lab/*.sh tests/vm/*.sh; do bash -n "$f" || exit 1; done
+      - name: ShellCheck
+        run: shellcheck -S warning -x tool/manzolo-disk-clone.sh
+      - name: Without root it says so at once; --help and --version answer to anybody
+        run: bash tests/tool/root-required-test.sh
+      - name: The disk of the system is never a target
+        run: bash tests/tool/safety-test.sh
+      - name: An operation stops at the first command that fails
+        run: bash tests/tool/menu-errors-test.sh
+      - name: The partition table is copied as it is
+        run: bash tests/tool/partition-table-test.sh
+      - name: An image that fits on a smaller disk is known
+        run: bash tests/tool/smaller-disk-test.sh
+
+  packages:
+    name: The two packages (built with the tests of the window, installed, started)
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: make deb
+      - name: Install and start, on Debian 13 and on Ubuntu 26.04
+        run: make deb-check
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: dist/*.deb
+          if-no-files-found: error

@@ -4,7 +4,7 @@ Advanced disk cloning tool supporting physical and virtual disk formats with int
 
 > **A personal tool, as is.** I wrote it for myself and my own computers. It writes on disks: a wrong answer, or a
 > fault of mine in the code, can destroy what is on them. It is tried on the machines and the cases I have (see
-> `tests/lab`), not on yours, and it may well have problems. Have a backup first. MIT license: no warranty of any
+> `tests/lab` and `tests/tool` of this repository), not on yours, and it may well have problems. Have a backup first. MIT license: no warranty of any
 > kind, and no liability for what is lost.
 
 ## Available Scripts

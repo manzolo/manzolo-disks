@@ -12,10 +12,8 @@
 #
 # shellcheck source=/dev/null
 . "$(dirname "$0")/lib.sh"
-dpkg -i "$SRC/window/manzolo-disks.deb" > /root/dpkg.log 2>&1 || { bad "the package is installed: $(tail -n 2 /root/dpkg.log)"; finish; }
-mkdir -p /usr/share/manzolo-disk-clone && cp -r "$SRC"/disk/disk-cloner/. /usr/share/manzolo-disk-clone/
-printf '#!/bin/bash\nexec bash /usr/share/manzolo-disk-clone/manzolo-disk-clone.sh "$@"\n' > /usr/bin/manzolo-disk-clone
-chmod 755 /usr/bin/manzolo-disk-clone
+# the two packages as they are published: the window asks for the tool of its version
+dpkg -i "$SRC/window/manzolo-disk-clone.deb" "$SRC/window/manzolo-disks.deb" > /root/dpkg.log 2>&1 || { bad "the packages are installed: $(tail -n 2 /root/dpkg.log)"; finish; }
 # there is nobody to give a password to: mounting is allowed, as it is to who sits at the computer
 printf 'polkit.addRule(function(a, s) { if (a.id.indexOf("org.freedesktop.udisks2.") == 0 && s.user == "lab") return polkit.Result.YES; });\n' > /etc/polkit-1/rules.d/00-lab.rules
 loginctl enable-linger lab

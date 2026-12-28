@@ -3,7 +3,7 @@
 # Each scenario states where the system lives; the guard must refuse those disks and allow the others.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-MODULE="${SAFETY_MODULE:-$ROOT/disk/disk-cloner/manzolo-disk-clone/safety.sh}"
+MODULE="${SAFETY_MODULE:-$ROOT/tool/manzolo-disk-clone/safety.sh}"
 TMP=$(mktemp -d) || exit 1
 [ -d "$TMP" ] || exit 1
 trap 'rm -rf "$TMP"' EXIT

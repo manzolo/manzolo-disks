@@ -56,7 +56,7 @@ def sh(command, root=True):
     return r.stdout.strip()
 
 
-TOOL = "/usr/bin/manzolo-disk-clone"
+TOOL = "/usr/local/bin/manzolo-disk-clone"
 
 
 def tool(script=None):

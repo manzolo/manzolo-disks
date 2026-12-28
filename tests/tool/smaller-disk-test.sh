@@ -3,7 +3,7 @@
 # real functions on small files with real tables; no root, no disk.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-M="${M:-$ROOT/disk/disk-cloner/manzolo-disk-clone}"
+M="${M:-$ROOT/tool/manzolo-disk-clone}"
 PATH=$PATH:/usr/sbin:/sbin
 for need in qemu-img sgdisk sfdisk mkfs.vfat blkid; do command -v $need >/dev/null || { echo "SKIP: $need is missing"; exit 0; }; done
 TMP=$(mktemp -d) || exit 1

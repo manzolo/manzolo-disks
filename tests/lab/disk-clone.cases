@@ -55,7 +55,7 @@ mbr_disk() {
     mkfs.vfat -F32 "$(part "$1" 1)" >/dev/null; mkfs.ext4 -q "$(part "$1" 2)"; mkfs.ext4 -q "$(part "$1" 5)"; mkswap "$(part "$1" 6)" >/dev/null
     local m n; m=$(mktemp -d); for n in 1 2 5; do mount "$(part "$1" $n)" "$m"; seq $n 200000 > "$m/file$n"; umount "$m"; done; rmdir "$m"
     printf 'BOOT CODE' | dd of="$1" conv=notrunc status=none
-    head -c 60000 /src/README.md | dd of="$1" bs=512 seek=1 conv=notrunc status=none; settle "$1"    # where GRUB puts itself
+    cat "${TOOL%.sh}"/*.sh | head -c 60000 | dd of="$1" bs=512 seek=1 conv=notrunc status=none; settle "$1"    # where GRUB puts itself
 }
 if want mbr; then
 section "disk to disk, identifiers kept: MBR with logical partitions"
@@ -154,7 +154,7 @@ boots "the image of the Debian" /work/debian-smart.qcow2 bios qcow2; boots "the 
 is "nothing is left behind" "$(losetup -a | wc -l) $(ls /tmp | grep -c clone_)" "0 0"
 blank "$TWO"; printf 'label: gpt\n,\n' | sfdisk -q "$TWO"; settle "$TWO"; udevadm control --stop-exec-queue
 mkswap "$(part "$TWO" 1)" >/dev/null; sleep 1
-is "a filesystem just made is known before udev knows it" "$(lsblk -dno FSTYPE "$(part "$TWO" 1)")/$(bash -c '. /src/disk/disk-cloner/manzolo-disk-clone/filesystems.sh; get_filesystem_type "$1"' _ "$(part "$TWO" 1)")" "/swap"
+is "a filesystem just made is known before udev knows it" "$(lsblk -dno FSTYPE "$(part "$TWO" 1)")/$(bash -c '. "$2/filesystems.sh"; get_filesystem_type "$1"' _ "$(part "$TWO" 1)" "${TOOL%.sh}")" "/swap"
 udevadm control --start-exec-queue; settle "$TWO"
 section "image to disk, image to image"
 blank "$TWO"
@@ -899,7 +899,7 @@ blank "$OUT" "$TWO"
 printf 'label: dos\nlabel-id: 0x4d5a1234\nstart=2048, size=204800, type=c\nstart=206848, size=4915200, type=7, bootable\nstart=5122048, size=4700160, type=83\n' | sfdisk -q "$OUT" >/dev/null; settle "$OUT"
 mkfs.vfat -F32 "$(part "$OUT" 1)" >/dev/null; mkfs.ntfs -Qq -L windows "$(part "$OUT" 2)" >/dev/null 2>&1; mkfs.ext4 -qL home "$(part "$OUT" 3)"
 m=$(mktemp -d); ntfs-3g "$(part "$OUT" 2)" "$m"; spread "$m" 40; fill "$m"; umount "$m"; mount "$(part "$OUT" 3)" "$m"; spread "$m" 40; fill "$m"; umount "$m"; rmdir "$m"
-printf 'BOOT CODE' | dd of="$OUT" conv=notrunc status=none; head -c 60000 /src/README.md | dd of="$OUT" bs=512 seek=1 conv=notrunc status=none; settle "$OUT"
+printf 'BOOT CODE' | dd of="$OUT" conv=notrunc status=none; cat "${TOOL%.sh}"/*.sh | head -c 60000 | dd of="$OUT" bs=512 seek=1 conv=notrunc status=none; settle "$OUT"
 before=$(hash "$OUT"); win=$(contents_of "$(part "$OUT" 2)"); home=$(contents_of "$(part "$OUT" 3)")
 batch --batch disk-to-disk --keep-ids --source "$OUT" --target "$TWO" --yes; status "an MBR on a smaller disk: status 0" 0; settle "$TWO"
 is "the source is as before" "$(hash "$OUT")" "$before"

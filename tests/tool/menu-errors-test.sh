@@ -5,7 +5,7 @@
 # then what follows a copy. No root, no disk.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-TOOL="${TOOL:-$ROOT/disk/disk-cloner/manzolo-disk-clone.sh}"
+TOOL="${TOOL:-$ROOT/tool/manzolo-disk-clone.sh}"
 TMP=$(mktemp -d) || exit 1
 [ -d "$TMP" ] || exit 1
 trap 'rm -rf "$TMP"' EXIT

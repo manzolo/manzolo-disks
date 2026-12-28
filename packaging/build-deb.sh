@@ -2,7 +2,7 @@
 # Builds the Debian package of the program in a clean container, so that it
 # does not depend on what is installed on this computer.
 #
-#   packaging/build-deb.sh            prints the path of the .deb, one line
+#   packaging/build-deb.sh            prints the paths of the two .deb, window and tool
 #
 # The container is Debian 13 by default: a program compiled there runs on
 # Debian 13 and on what is newer (Ubuntu 26.04), while one compiled on a
@@ -23,5 +23,5 @@ docker run --rm \
   -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
   "$image" sh /src/packaging/in-container.sh >&2
 
-# The newest package: the one just built.
-ls -t "$out"/*.deb | head -n 1
+# The two newest packages: those just built.
+ls -t "$out"/*.deb | head -n 2

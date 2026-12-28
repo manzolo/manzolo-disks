@@ -8,7 +8,7 @@ It was born from a freeze nobody had seen: the language chosen **with the mouse,
 open**. The tests called the action by its name, with the menu closed, and were green.
 
 ```
-tests/vm/run.sh prepare                                   # once; needs the lab of BashCollection
+tests/vm/run.sh prepare                                   # once; needs the lab of BashCollection (its checkout beside this one)
 tests/vm/run.sh dist/manzolo-disks_X_amd64.deb "language menus" "disks" "parts tables" "images" "answers" "world mounts" "odd"
 ```
 

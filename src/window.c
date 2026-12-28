@@ -671,7 +671,7 @@ listed (gint status, gpointer data)
       g_clear_pointer (&w->after, g_free);
       show_disks (w);
       gtk_label_set_text (GTK_LABEL (w->nothing_label),
-                          _("The disks could not be read.\n\nIt takes the rights of the administrator, and manzolo-disk-clone 2.12.0 or later."));
+                          _("The disks could not be read.\n\nIt takes the rights of the administrator, and the manzolo-disk-clone of this same version."));
       gtk_stack_set_visible_child_name (GTK_STACK (w->stack), "nothing");
       set_status (w, _("The disks could not be read."));
     }
@@ -1422,7 +1422,7 @@ partition_planned (gint status, gpointer data)
   else if (n >= 3 && g_strcmp0 (fields[0], "plan") == 0 && g_strcmp0 (fields[1], "no") == 0)
     smaller.reason = g_strdup (fields[2]);
   else
-    smaller.reason = g_strdup (_("The tool could not measure it: it takes manzolo-disk-clone 2.14.0 or later."));
+    smaller.reason = g_strdup (_("The tool could not measure it: it takes the manzolo-disk-clone of this same version."));
   g_strfreev (fields);
   g_strfreev (lines);
 
@@ -1751,7 +1751,7 @@ paste_box (Window *w, MdDisk *source, MdDisk *target, const MdPlan *plan)
         /* the reason is in the words of the tool */
         text = g_strdup_printf (_("It does not fit. %s"), plan->reason);
       else if (fit == MD_FIT_SHRINK)
-        text = g_strdup (_("The tool could not be asked how the partitions can fit: it takes the rights of the administrator, and manzolo-disk-clone 2.12.0 or later."));
+        text = g_strdup (_("The tool could not be asked how the partitions can fit: it takes the rights of the administrator, and the manzolo-disk-clone of this same version."));
       else
         {
           gchar *least = md_size_text (md_disk_least (source));

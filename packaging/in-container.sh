@@ -1,7 +1,9 @@
 #!/bin/sh
 # The part of build-deb.sh that runs inside the container: compiles, runs
 # the tests (the window too, on a display nobody sees, with a tool that only
-# talks), and puts the installed files in a .deb under /out.
+# talks), and puts the installed files in a .deb under /out. Then the package
+# of the tool, manzolo-disk-clone, which is a script: the two have one
+# version, and the window asks for the tool of that same version.
 set -eu
 
 name=manzolo-disks
@@ -51,8 +53,8 @@ Version: $version
 Architecture: $arch
 Maintainer: Manzolo <manzolo@libero.it>
 Installed-Size: $(du -sk --exclude=DEBIAN "$pkg" | cut -f1)
-Depends: $depends
-Recommends: manzolo-disk-clone (>= 2.14.0), pkexec | policykit-1, udisks2
+Depends: $depends, manzolo-disk-clone (= $version)
+Recommends: pkexec | policykit-1, udisks2
 Section: admin
 Priority: optional
 Description: disks drawn as they are, to copy and to make images of
@@ -65,6 +67,45 @@ Description: disks drawn as they are, to copy and to make images of
 CONTROL
 
 deb=/out/${name}_${version}_${arch}.deb
+dpkg-deb --root-owner-group --build "$pkg" "$deb" >/dev/null
+chown "$HOST_UID:$HOST_GID" "$deb"
+echo "built $deb"
+
+# The tool. Where its package has always put it: the script and its modules in
+# /usr/share/manzolo-disk-clone, the command in /usr/local/bin.
+tool=manzolo-disk-clone
+[ "$(sed -n 's/^# PKG_VERSION: //p' tool/$tool.sh)" = "$version" ] ||
+  { echo "tool/$tool.sh and meson.build do not say the same version" >&2; exit 1; }
+for script in tool/$tool.sh tool/$tool/*.sh; do bash -n "$script"; done
+pkg=/tmp/pkg-tool
+mkdir -p "$pkg/DEBIAN" "$pkg/usr/local/bin" "$pkg/usr/share/$tool/$tool"
+install -m 755 tool/$tool.sh "$pkg/usr/share/$tool/$tool.sh"
+install -m 644 tool/$tool/*.sh "$pkg/usr/share/$tool/$tool/"
+printf '#!/bin/bash\nexec /usr/share/%s/%s.sh "$@"\n' "$tool" "$tool" > "$pkg/usr/local/bin/$tool"
+chmod 755 "$pkg/usr/local/bin/$tool"
+install -D -m 644 LICENSE "$pkg/usr/share/doc/$tool/copyright"
+install -D -m 644 tool/README.md "$pkg/usr/share/doc/$tool/README.md"
+field() { sed -n "s/^# PKG_$1: //p" tool/$tool.sh; }
+cat > "$pkg/DEBIAN/control" <<CONTROL
+Package: $tool
+Version: $version
+Architecture: all
+Maintainer: Manzolo <manzolo@libero.it>
+Installed-Size: $(du -sk --exclude=DEBIAN "$pkg" | cut -f1)
+Depends: $(field DEPENDS)
+Recommends: $(field RECOMMENDS)
+Section: admin
+Priority: optional
+Homepage: $(field HOMEPAGE)
+Description: copies disks and partitions, to other disks and to images
+ A tool for the terminal, with menus or without: a disk to another disk, a
+ smaller one too if what is in use fits; a disk to an image (QCOW2, VHD,
+ VMDK, VDI, RAW) and back; one partition into a free space. Only what is
+ in use is read, identifiers are kept or made new, LUKS and LVM are
+ understood, and a dry run tells what would be done. Manzolo Disks is its
+ window.
+CONTROL
+deb=/out/${tool}_${version}_all.deb
 dpkg-deb --root-owner-group --build "$pkg" "$deb" >/dev/null
 chown "$HOST_UID:$HOST_GID" "$deb"
 echo "built $deb"

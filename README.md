@@ -1,8 +1,10 @@
 # Manzolo Disks
 
 Disks drawn as they are, to copy and to make images of. A window in C and
-GTK3 in front of [manzolo-disk-clone](https://github.com/manzolo/BashCollection/tree/main/disk/disk-cloner),
-which does the work.
+GTK3 in front of [manzolo-disk-clone](tool/README.md), the tool for the
+terminal that does the work. The two live here together and have one
+version: `src/` is the window, `tool/` the tool, which is also used alone,
+with its menus or without them, where there is no desktop.
 
 > **A personal tool, as is.** I wrote it for myself and my own computers. It
 > writes on disks: a wrong click, or a fault of mine in the code, can destroy
@@ -75,9 +77,12 @@ can be stopped.
 ## Install
 
 ```bash
-sudo apt install ./manzolo-disks_0.6.0_amd64.deb
-sudo apt install manzolo-disk-clone        # 2.14.0 or later
+sudo apt install ./manzolo-disks_3.0.0_amd64.deb ./manzolo-disk-clone_3.0.0_all.deb
 ```
+
+Two packages of the same version: the window asks for the tool of exactly
+its version, so the two cannot be out of step. The tool alone, for the
+terminal: `sudo apt install ./manzolo-disk-clone_3.0.0_all.deb`.
 
 Reading and writing whole disks takes the rights of the administrator: the
 program asks for them through `pkexec` (or `sudo`, where it asks nothing, as
@@ -89,7 +94,7 @@ on a rescue system).
 sudo apt install build-essential meson ninja-build pkg-config libgtk-3-dev
 make build        # ./build/manzolo-disks
 make test         # the tests; the window too, where broadwayd is (libgtk-3-bin)
-make deb          # the package, built and tested in a Debian 13 container
+make deb          # the two packages, built and tested in a Debian 13 container
 make deb-check    # installed and started in clean Debian 13 and Ubuntu 26.04
 ```
 
@@ -105,6 +110,14 @@ make deb-check    # installed and started in clean Debian 13 and Ubuntu 26.04
 - `tests/vm/`: the battery, with a real mouse, the real tool and disks that are
   written for real, in virtual machines that are thrown away
   ([what it tries](tests/vm/BATTERY.md)).
+- `tests/tool/`: the tool with every command that writes replaced: the disk
+  of the system is never a target, an operation stops at its first failure,
+  the table of partitions is copied as it is.
+- `tests/lab/`: the tool for real, every way of copying on disks of every
+  kind, in a virtual machine that is thrown away: `tests/lab/run.sh`, about
+  a thousand checks. It stands, as the battery does, on the lab of
+  [BashCollection](https://github.com/manzolo/BashCollection) (`tests/lab`),
+  which other tools share: that checkout is needed beside this one.
 - `tests/gui-drive.c` drives the same window from the command line with the
   real tool: for a virtual machine made for it, with disks to throw away.
 

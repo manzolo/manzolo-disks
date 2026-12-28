@@ -3,7 +3,8 @@
 # machines made for it. Nothing on this computer is written, except the cache directory.
 #
 #   tests/vm/run.sh prepare            the machine of the lab with a display and a mouse (once)
-#   tests/vm/run.sh PACKAGE.deb [SECTIONS]...    one machine for each argument, side by side:
+#   tests/vm/run.sh PACKAGE.deb [SECTIONS]...    PACKAGE.deb is the window, the tool is taken from beside
+#                                      it; one machine for each argument, side by side:
 #                                      run.sh dist/x.deb "language menus" "copy" "image stop"
 #
 # It stands on the lab of BashCollection (tests/lab, "lab.sh prepare" first): BASHCOLLECTION tells
@@ -43,16 +44,17 @@ if [ "$1" = prepare ]; then prepare; exit; fi
 [ -f "$1" ] || die "no package $1"
 [ -f "$DIR/machine.qcow2" ] || die "first: $0 prepare"
 package=$(readlink -f "$1"); shift
+tool=$(dirname "$package")/manzolo-disk-clone_$(dpkg-deb -f "$package" Version)_all.deb
+[ -f "$tool" ] || die "$tool is not there: make deb builds the two"
 [ $# -gt 0 ] || set -- ""
 
-# what goes in the machine, in /src: the tool, the window (its package and its sources), the suite
+# what goes in the machine, in /src: the two packages, the sources of the window, the suite
 stage=$(mktemp -d "$DIR/stage.XXXXXX")
 mkdir -p "$stage/lab/guest" "$stage/source/window"
 cp "$BASH_COLLECTION/tests/lab/lab.sh" "$stage/lab/"
 cp "$BASH_COLLECTION/tests/lab/guest/lib.sh" "$HERE/manzolo-disks.sh" "$HERE"/*.py "$stage/lab/guest/"
-cp -r "$BASH_COLLECTION/disk" "$BASH_COLLECTION/README.md" "$stage/source/"
 cp -r "$ROOT/src" "$stage/source/window/"
-cp "$package" "$stage/source/window/manzolo-disks.deb"
+cp "$package" "$stage/source/window/manzolo-disks.deb"; cp "$tool" "$stage/source/window/manzolo-disk-clone.deb"
 
 slot=0 failed=0
 for sections in "$@"; do
