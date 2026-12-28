@@ -85,7 +85,7 @@ if [ "$op" = plan ]; then
     "/dev/sda2 /dev/sdb")
       p plan shrink $((28728 * M)) $((18955 * M)) $((16786 * M)) $((16 * G)) ;;
     "/dev/sda2 /dev/sdc")
-      p plan no "/dev/sda2 cannot be made as small as 10.9GB: it needs 17.6GB at least (16.0GB are in use, and its filesystem needs room to be moved)." $((16786 * M)) $((16 * G)) ;;
+      p plan no "/dev/sda2 cannot be made as small as 10.9GB: it needs 17.6GB at least (16.0GB are in use, and its filesystem needs room to work in)." $((16786 * M)) $((16 * G)) ;;
     /dev/sd?[0-9]*" "*|/dev/nvme*p[0-9]*" "*) p plan no "a filesystem of this kind is not made smaller by this tool." ;;
     "/dev/sda /dev/sdc")
       p plan no "/dev/sdc is too small: with every partition as small as it can be made here, /dev/sda needs 21GB, and the disk has 20GB." ;;

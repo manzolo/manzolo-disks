@@ -143,14 +143,16 @@ copied_partition (Window *w, MdDisk **on)
 }
 
 /* The piece of the disk that is chosen, in `piece`; FALSE: none of it. */
-/* What the tool makes smaller on a copy, or makes again. It measures the
+/* What the tool makes smaller on a copy, or makes again (a swap area; a FAT,
+ * an exFAT or an XFS, whose files it copies to a new one). It measures the
  * rest: this only says whether it is worth asking. */
 static gboolean
 can_shrink (const MdPartition *part)
 {
   return part->type != NULL &&
          (g_str_has_prefix (part->type, "ext") || g_strcmp0 (part->type, "ntfs") == 0 ||
-          g_strcmp0 (part->type, "swap") == 0);
+          g_strcmp0 (part->type, "swap") == 0 || g_strcmp0 (part->type, "vfat") == 0 ||
+          g_strcmp0 (part->type, "exfat") == 0 || g_strcmp0 (part->type, "xfs") == 0);
 }
 
 static gboolean
@@ -1376,6 +1378,7 @@ preview_show (GtkToggleButton *grow, gpointer data)
 /* What the tool said of a partition in a space smaller than it is. */
 typedef struct {
   gboolean fits;
+  gboolean remade;          /* not made smaller: a new filesystem, its files copied */
   guint64  least, used;     /* bytes: how small it can be, what is in use */
   gchar   *reason;          /* when it does not fit, or NULL */
 } Smaller;
@@ -1392,14 +1395,16 @@ partition_planned (gint status, gpointer data)
   MdDisk            *on = NULL;
   const MdPartition *part = copied_partition (w, &on);
   MdDisk            *target = disk_named (w, w->plan_target);
-  Smaller            smaller = { FALSE, 0, 0, NULL };
+  Smaller            smaller = { FALSE, FALSE, 0, 0, NULL };
   gchar            **lines = g_strsplit (status == 0 ? md_run_output (run) : "", "\n", 2);
   gchar            **fields = g_strsplit (lines[0] != NULL ? lines[0] : "", "\t", -1);
   guint              n = g_strv_length (fields);
 
-  if (n >= 6 && g_strcmp0 (fields[0], "plan") == 0 && g_strcmp0 (fields[1], "shrink") == 0)
+  if (n >= 6 && g_strcmp0 (fields[0], "plan") == 0 &&
+      (g_strcmp0 (fields[1], "shrink") == 0 || g_strcmp0 (fields[1], "remake") == 0))
     {
       smaller.fits = TRUE;
+      smaller.remade = g_strcmp0 (fields[1], "remake") == 0;
       smaller.least = g_ascii_strtoull (fields[4], NULL, 10);
       smaller.used = g_ascii_strtoull (fields[5], NULL, 10);
     }
@@ -1409,7 +1414,7 @@ partition_planned (gint status, gpointer data)
       gchar *least = md_size_text (g_ascii_strtoull (fields[3], NULL, 10));
       gchar *used = md_size_text (g_ascii_strtoull (fields[4], NULL, 10));
 
-      smaller.reason = g_strdup_printf (_("Made smaller, it needs %s at least: %s are in use, and its filesystem needs room to be moved."),
+      smaller.reason = g_strdup_printf (_("Made smaller, it needs %s at least: %s are in use, and its filesystem needs room to work in."),
                                         least, used);
       g_free (least);
       g_free (used);
@@ -1417,7 +1422,7 @@ partition_planned (gint status, gpointer data)
   else if (n >= 3 && g_strcmp0 (fields[0], "plan") == 0 && g_strcmp0 (fields[1], "no") == 0)
     smaller.reason = g_strdup (fields[2]);
   else
-    smaller.reason = g_strdup (_("The tool could not measure it: it takes manzolo-disk-clone 2.13.0 or later."));
+    smaller.reason = g_strdup (_("The tool could not measure it: it takes manzolo-disk-clone 2.14.0 or later."));
   g_strfreev (fields);
   g_strfreev (lines);
 
@@ -1544,6 +1549,9 @@ paste_partition_box (Window *w, const MdPartition *part, MdDisk *source, MdDisk 
       text = g_strdup_printf (_("Made smaller: all the free space (%s)"), room_text);
       about = g_strcmp0 (part->type, "swap") == 0
           ? g_strdup (_("A swap area holds nothing to keep: a smaller one is made."))
+          : smaller->remade
+          ? g_strdup_printf (_("It fits: %s are in use. A filesystem of this kind cannot be made smaller: a new one is made, and every file is copied into it and compared; %s is only read."),
+                             used, part->name)
           : g_strdup_printf (_("It fits: %s are in use. The filesystem is made smaller on the copy, with every file; %s is only read."),
                              used, part->name);
       grow = choice (same, text, about);

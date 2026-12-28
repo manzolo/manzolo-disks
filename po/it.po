@@ -570,8 +570,8 @@ msgstr "Non è stato possibile scrivere la lingua nelle impostazioni: vale solo 
 msgid "Measuring how small the partition can be made…"
 msgstr "Misuro di quanto si può restringere la partizione…"
 
-msgid "The tool could not measure it: it takes manzolo-disk-clone 2.13.0 or later."
-msgstr "Lo strumento non è riuscito a misurarla: serve manzolo-disk-clone 2.13.0 o successivo."
+msgid "The tool could not measure it: it takes manzolo-disk-clone 2.14.0 or later."
+msgstr "Lo strumento non è riuscito a misurarla: serve manzolo-disk-clone 2.14.0 o successivo."
 
 msgid "Its free space is smaller (%s): Paste measures whether the partition fits when made smaller."
 msgstr "Il suo spazio libero è più piccolo (%s): Incolla misura se la partizione ci sta rimpicciolita."
@@ -581,6 +581,9 @@ msgstr "Rimpicciolita: tutto lo spazio libero (%s)"
 
 msgid "A swap area holds nothing to keep: a smaller one is made."
 msgstr "Un'area di swap non ha niente da conservare: se ne fa una più piccola."
+
+msgid "It fits: %s are in use. A filesystem of this kind cannot be made smaller: a new one is made, and every file is copied into it and compared; %s is only read."
+msgstr "Ci sta: sono in uso %s. Un filesystem di questo tipo non si può rimpicciolire: ne viene fatto uno nuovo, e ogni file ci viene copiato e confrontato; %s viene solo letta."
 
 msgid "It fits: %s are in use. The filesystem is made smaller on the copy, with every file; %s is only read."
 msgstr "Ci sta: sono in uso %s. Il filesystem viene rimpicciolito sulla copia, con tutti i file; %s viene solo letta."
@@ -600,5 +603,5 @@ msgstr "%s è in uso, e adesso non si può smontare.\n\nQualcosa che sta girando
 msgid "%s is in use, and cannot be unmounted now.\n\nA program has one of its files or folders open: a file manager showing it, a terminal standing in one of its folders, a copy still going. Close it, then try again.\n\nWhat the system said: %s"
 msgstr "%s è in uso, e adesso non si può smontare.\n\nUn programma ha aperto uno dei suoi file o delle sue cartelle: un gestore di file che la mostra, un terminale fermo in una sua cartella, una copia ancora in corso. Chiudilo, poi riprova.\n\nCosa ha detto il sistema: %s"
 
-msgid "Made smaller, it needs %s at least: %s are in use, and its filesystem needs room to be moved."
-msgstr "Rimpicciolita le servono almeno %s: sono in uso %s, e al filesystem serve spazio per essere spostato."
+msgid "Made smaller, it needs %s at least: %s are in use, and its filesystem needs room to work in."
+msgstr "Rimpicciolita le servono almeno %s: sono in uso %s, e al filesystem serve spazio per lavorare."
