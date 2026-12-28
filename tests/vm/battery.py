@@ -20,7 +20,7 @@ def section(f):
     return f
 
 
-def scenario(name, body, **how):
+def scenario(name, body, picked=False, **how):
     """A window, what is done with it, and its end, whatever happens."""
     app, began = None, time.monotonic()
     hand.scenario = name
@@ -36,7 +36,7 @@ def scenario(name, body, **how):
         if app:
             app.shot(name + " error")
     if app:
-        app.end(name)
+        app.end(name, picked)
     print("       (%s: %.0f s)" % (name, time.monotonic() - began))
 
 
@@ -53,7 +53,10 @@ def source():
 
 
 def files(p):
-    return lab("contents_of " + p)
+    found = lab("contents_of " + p)
+    if not re.fullmatch("[0-9a-f]{64}", found):
+        raise Gone("the files of %s cannot be read: %s" % (p, found))
+    return found
 
 
 def ids(p):
@@ -132,11 +135,20 @@ def language():
         key("Escape")
         check("language: Esc calls the copy off", until(lambda: not app.things("button", "Annulla"), 4))
         app.answers("language: with a copy", (SRC, BIG))
-        key("F5")
-        app.menu("Menu", "English")       # while they are read, or just after
-        app.idle()
-        time.sleep(1)
-        app.answers("language: during a reading", (SRC, BIG))
+        hand.tool("[ \"$1\" = --list ] && [ -e /tmp/slow ] && sleep 3\nexec %s.off \"$@\"" % hand.TOOL)
+        for i, (entry, sign) in enumerate((("English", "Partition"), ("English", "Partition"), ("Italiano", "Partizione"))):
+            app.idle()
+            open("/tmp/slow", "w").close()
+            key("F5")
+            until(lambda: sh("pgrep -af 'manzolo-disk-[c]lone --list'"), 3)
+            app.menu("Menu", entry)       # while they are read, for sure
+            good = until(lambda: app.things("toggle button", "^%s$" % sign), 2)
+            check("language: %s while the disks are read (%d)" % (entry, i + 1), good, app.status())
+            check("language: and the menu closes", until(lambda: not app.popup(), 2))
+            os.remove("/tmp/slow")
+            time.sleep(3.5)
+            app.answers("language: during a reading (%d)" % (i + 1), (SRC, BIG))
+        hand.tool()
     scenario("language: with a copy, and while reading", copied)
     sh("rm -f " + settings)
 
@@ -187,6 +199,15 @@ def menus():
         time.sleep(0.5)
         key("Escape")
         app.answers("menus: F5 with a menu open", (SRC, BIG))
+        sh("sgdisk -n9:-20M:0 -c9:late %s; udevadm settle" % SRC)
+        before = len(app.pieces(SRC))
+        key("F5")
+        until(lambda: "Reading" in app.status(), 3)
+        app.idle()
+        app.choose(SRC, part(SRC, 9))
+        check("menus: F5 reads the disks again", until(lambda: os.path.basename(part(SRC, 9)) in app.status(), 4), (before, app.status()))
+        sh("sgdisk -d9 %s; udevadm settle" % SRC)
+        app.refresh_button().press()
         app.menu("Menu", "^About$")
         box = app.box("Manzolo Disks", 5)
         app.shot("about")
@@ -213,6 +234,26 @@ def menus():
             time.sleep(0.3)
             if not app.answers("menus: right button during a reading (%d)" % (i + 1), (SRC, BIG)):
                 return
+        def reading():
+            return sh("pgrep -af 'manzolo-disk-[c]lone --list'")
+        # the same, with a tool so slow that the menu is open for sure when it ends, well or not
+        for how, last in (("well", "exec %s.off \"$@\"" % hand.TOOL), ("badly", "exit 1")):
+            hand.tool("[ \"$1\" = --list ] && [ -e /tmp/slow ] && sleep 2.5\n[ -e /tmp/slow ] || exec %s.off \"$@\"\n%s" % (hand.TOOL, last))
+            app.idle()
+            spot = app.spot(SRC)
+            open("/tmp/slow", "w").close()
+            key("F5")
+            time.sleep(0.4)
+            hand.click(*spot, 3)
+            check("menus: a menu is open while a reading ends %s" % how, until(app.popup, 1.5) and reading(), app.status())
+            until(lambda: not reading(), 8)
+            time.sleep(0.5)
+            check("menus: and it is gone with the disks", not app.popup())
+            os.remove("/tmp/slow")
+            hand.tool()
+            app.refresh_button().press()          # with the mouse, and no Esc before
+            until(app.views, 8)
+            app.answers("menus: a reading that ends %s under a menu" % how, (SRC, BIG))
         app.choose(SRC, part(SRC, 2), 3)
         until(app.popup, 4)
         app.entry("Copy this partition")
@@ -478,10 +519,10 @@ def images():
         done("images: image to image", app.work())
         equal("images: image to image: files", attached(HOME + "/again.vdi", "contents_of ${L}p2"), files(part(SRC, 2)))
         # a name that is there already
+        old = sh("sha256sum %s/one.vhd" % HOME)
         app.choose(SRC)
         app.menu("Disk", "^Make an image")
         fill_in(app, "one.vhd", 1)
-        old = sh("sha256sum %s/one.vhd" % HOME)
         words = app.box("one.vhd|exists|already", 20).text()
         key("Escape")
         app.closed()
@@ -489,16 +530,59 @@ def images():
         check("images: and it is said", re.search("exist|already|there|replace", words, re.I), words)
         # a file that is no image
         sh("echo nothing > %s/bad.qcow2" % HOME)
+        target = whole(BIG)
         app.choose(BIG)
         app.menu("Disk", "^Write an image")
         pick(app, HOME + "/bad.qcow2")
         words = app.box("Close|Cancel", 30)
-        check("images: a file that is no image is refused", any(t.name == "Close" for t in words.below()), words.text())
+        check("images: a file that is no image is refused", "not an image" in words.text(), words.text())
+        equal("images: and nothing was written", whole(BIG), target)
         key("Escape")
         app.closed()
         app.answers("images: back", (SRC, BIG))
         left_behind("images: back")
-    scenario("images: back", back)
+    scenario("images: back", back, picked=True)
+
+    def replaced(app):
+        """Another disk comes under the name of the one that was chosen, with the box of the files open."""
+        app.choose(BIG)
+        app.menu("Disk", "^Write an image")
+        app.box("Other Locations", 10)
+        target = whole(BIG)
+        name = os.path.basename(BIG)
+        sh("echo 1 > /sys/block/%s/device/delete; udevadm settle; for h in /sys/class/scsi_host/host*/scan; do echo '- - -' > $h; done; udevadm settle; sleep 1" % name)
+        check("images: (a disk is there again as %s)" % name, until(lambda: os.path.exists(BIG), 10))
+        pick(app, HOME + "/whole.qcow2")
+        words = app.box("Close|Write on", 30).text()
+        check("images: a disk replaced under the box is not written", "disks have changed" in words, words)
+        app.press(app.box("Close|Cancel"), "Close|Cancel")
+        app.closed()
+        app.idle()
+        equal("images: replaced: nothing was written", whole(BIG), target)
+        app.answers("images: replaced", (SRC, BIG))
+        app.choose(BIG)
+        app.menu("Disk", "^Write an image")
+        pick(app, HOME + "/one.qcow2")
+        done("images: chosen anew, it is written", app.work())
+        # the tool goes away under the box of an image
+        app.choose(SRC)
+        app.menu("Disk", "^Make an image")
+        app.box("Folder", 10)
+        hand.tool("")
+        try:
+            fill_in(app, "never.qcow2", 0)
+            app.box("could not be started", 10)
+            time.sleep(1.5)
+            equal("images: no tool: one box, the one that says it", len(app.boxes()), 1)
+            app.shot("no tool under a box")
+            app.press(app.box("could not be started"), "Close")
+            check("images: no tool: it can be closed", app.closed())
+        finally:
+            hand.tool()
+        key("F5")
+        until(app.views, 8)
+        app.answers("images: the tool is back", (SRC, BIG))
+    scenario("images: replaced", replaced, picked=True)
 
 
 # ---- questions ----------------------------------------------------------------------------------
@@ -648,16 +732,19 @@ def world():
         app.button("^Copy$").press()
         paste(app, SML)
         app.box("Write on", 40)
+        target = whole(SML)
         pull(SML)
         words = app.work(60)
         check("world: a target pulled out at the question", not words.startswith("Done"), words)
         left_behind("world: target pulled out")
         push(SML)
+        equal("world: target pulled out: nothing was written", whole(SML), target)
         key("F5")
         app.idle()
         app.answers("world: target pulled out", (SRC, SML))
         # mounted by somebody else between the copy and the paste
-        lab("blank %s; mkfs.ext4 -qF %s; mkdir -p /mnt/other; mount %s /mnt/other" % (BIG, BIG, BIG))
+        lab("blank %s; mkfs.ext4 -qF %s; mkdir -p /mnt/other; mount -o ro %s /mnt/other" % (BIG, BIG, BIG))
+        target = whole(BIG)
         app.choose(SRC)
         app.button("^Copy$").press()
         app.choose(BIG)
@@ -671,6 +758,8 @@ def world():
             key("Escape")
         app.closed()
         check("world: a disk mounted meanwhile is refused", not words.startswith("Done") and sh("findmnt -no TARGET " + BIG), words)
+        # while it is mounted: the kernel writes some bytes when it is not any more
+        equal("world: and nothing was written on it", whole(BIG), target)
         sh("umount /mnt/other")
         key("F5")
         app.idle()

@@ -513,3 +513,17 @@ md_list_disks (GError **error)
   g_object_unref (process);
   return out;
 }
+
+gchar *
+md_disk_sequence (const gchar *disk)
+{
+  gchar *base = g_path_get_basename (disk);
+  gchar *path = g_build_filename ("/sys/block", base, "diskseq", NULL);
+  gchar *text = NULL;
+
+  if (g_file_get_contents (path, &text, NULL, NULL))
+    g_strstrip (text);
+  g_free (path);
+  g_free (base);
+  return text;
+}

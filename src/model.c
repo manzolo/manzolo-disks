@@ -39,6 +39,7 @@ disk_free (gpointer data)
   g_free (d->table);
   g_free (d->bus);
   g_free (d->serial);
+  g_free (d->sequence);
   g_free (d->model);
   g_ptr_array_unref (d->partitions);
   g_free (d);

@@ -25,6 +25,7 @@ typedef struct {
   gboolean   system;    /* the running system is on it */
   gboolean   removable, rotates;
   gchar     *bus, *serial, *model;   /* or NULL */
+  gchar     *sequence;  /* what the kernel counts it as (md_disk_sequence), or NULL */
   GPtrArray *partitions;             /* of MdPartition, by where they begin */
 } MdDisk;
 

@@ -129,6 +129,12 @@ msgstr "_Ferma"
 msgid "The tool is at work…"
 msgstr "Lo strumento è al lavoro…"
 
+msgid "The disks have changed"
+msgstr "I dischi sono cambiati"
+
+msgid "A disk was taken away or replaced after it was chosen, and another could have its name now. Nothing was written: look at the disks again, and choose anew."
+msgstr "Un disco è stato tolto o sostituito dopo che era stato scelto, e ora un altro potrebbe avere il suo nome. Non è stato scritto niente: riguarda i dischi e scegli di nuovo."
+
 msgid "The tool could not be started"
 msgstr "Non è stato possibile avviare lo strumento"
 

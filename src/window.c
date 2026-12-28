@@ -611,12 +611,20 @@ listed (gint status, gpointer data)
   MdRun  *run = w->listing;
 
   w->listing = NULL;
+  /* whatever the reading says, the views are made again */
+  close_view_menu (w);
   if (status == 0)
     {
       GPtrArray *disks = md_disks_parse (md_run_output (run));
+      guint      i;
 
+      for (i = 0; i < disks->len; i++)
+        {
+          MdDisk *disk = g_ptr_array_index (disks, i);
+
+          disk->sequence = md_disk_sequence (disk->name);
+        }
       /* The views read the old disks: they go before those do. */
-      close_view_menu (w);
       gtk_container_foreach (GTK_CONTAINER (w->list),
                              destroy_child, NULL);
       g_clear_pointer (&w->disks, g_ptr_array_unref);
@@ -991,14 +999,55 @@ flow_window (Flow *flow)
   gtk_box_pack_start (GTK_BOX (box), buttons, FALSE, FALSE, 0);
 }
 
+/* The disk that `name` (a disk, or a partition of it) was on when the disks
+ * were read is not there any more, though another may have its name. */
+static gboolean
+was_replaced (Window *w, const gchar *name)
+{
+  guint i, n;
+
+  for (i = 0; name != NULL && w->disks != NULL && i < w->disks->len; i++)
+    {
+      const MdDisk *disk = g_ptr_array_index (w->disks, i);
+      gboolean      it = strcmp (disk->name, name) == 0;
+
+      for (n = 0; !it && n < disk->partitions->len; n++)
+        it = strcmp (((MdPartition *) g_ptr_array_index (disk->partitions, n))->name, name) == 0;
+      if (it)
+        {
+          gchar    *now = md_disk_sequence (disk->name);
+          gboolean  other = g_strcmp0 (now, disk->sequence) != 0;
+
+          g_free (now);
+          return other;
+        }
+    }
+  return FALSE;
+}
+
+static void
+say_replaced (Window *w)
+{
+  say (w, GTK_MESSAGE_ERROR, _("The disks have changed"),
+       _("A disk was taken away or replaced after it was chosen, and another could have its name now. Nothing was written: look at the disks again, and choose anew."));
+}
+
 static void
 flow_run (Flow *flow)
 {
   static const MdRunCallbacks callbacks = { flow_line, flow_progress,
                                             flow_event, flow_done };
-  gchar **arguments = md_job_arguments (flow->job);
+  gchar **arguments;
   GError *error = NULL;
 
+  /* a box can stay open as long as one likes, and the tool is told a name */
+  if (was_replaced (flow->w, flow->job->source) || was_replaced (flow->w, flow->job->target))
+    {
+      say_replaced (flow->w);
+      flow_end (flow);
+      return;
+    }
+  arguments = md_job_arguments (flow->job);
   flow->measured = FALSE;
   if (flow->dialog == NULL)
     {
@@ -1007,8 +1056,6 @@ flow_run (Flow *flow)
     }
   gtk_widget_set_sensitive (flow->stop, TRUE);
   gtk_progress_bar_set_text (GTK_PROGRESS_BAR (flow->bar), " ");
-  /* The checks before a question take a moment: no window for that. */
-  flow->show = g_timeout_add (700, flow_show, flow);
   set_status (flow->w, _("The tool is at work…"));
   flow->run = md_run_start (arguments, &callbacks, flow, &error);
   g_strfreev (arguments);
@@ -1018,7 +1065,10 @@ flow_run (Flow *flow)
            error->message);
       g_clear_error (&error);
       flow_end (flow);
+      return;
     }
+  /* The checks before a question take a moment: no window for that. */
+  flow->show = g_timeout_add (700, flow_show, flow);
 }
 
 void
@@ -1890,6 +1940,12 @@ on_eject (GSimpleAction *action, GVariant *parameter, gpointer data)
       say (w, GTK_MESSAGE_ERROR, _("That disk cannot be disconnected"),
            disk->system ? _("The running system is on it.")
                         : _("It is inside the computer: only a USB disk is switched off."));
+      return;
+    }
+  if (was_replaced (w, disk->name))
+    {
+      say_replaced (w);
+      md_window_refresh (w->window);
       return;
     }
   chore = chore_new (w);
@@ -2828,6 +2884,13 @@ on_destroy (GtkWidget *window, gpointer data)
 }
 
 static void
+fold_menu (GtkWidget *widget, gpointer data)
+{
+  if (GTK_IS_MENU_BUTTON (widget) && gtk_menu_button_get_popover (GTK_MENU_BUTTON (widget)) != NULL)
+    gtk_popover_popdown (gtk_menu_button_get_popover (GTK_MENU_BUTTON (widget)));
+}
+
+static void
 on_language (GSimpleAction *action, GVariant *value, gpointer data)
 {
   Window      *w = state_of (data);
@@ -2835,7 +2898,9 @@ on_language (GSimpleAction *action, GVariant *value, gpointer data)
 
   gboolean     same = strcmp (language, md_language_get ()) == 0, kept;
 
-  if (md_window_is_busy (data))
+  /* a choice among some leaves the menu open, by itself */
+  gtk_container_foreach (GTK_CONTAINER (w->header), fold_menu, NULL);
+  if (w->flow != NULL || w->chore != NULL || w->planning != NULL || w->rebuild != 0)
     return;
   /* the one it speaks already is written down too: it may speak it only
    * because it was told so at its start */
@@ -2846,6 +2911,10 @@ on_language (GSimpleAction *action, GVariant *value, gpointer data)
         set_status (w, _("The language could not be written in the settings: it is for this time only."));
       return;
     }
+  /* the disks are being read: they are read again after, in the new language */
+  if (w->listing != NULL)
+    md_run_free (w->listing);
+  w->listing = NULL;
   md_language_set (language);
   g_simple_action_set_state (action, value);
   if (!kept)

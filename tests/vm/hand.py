@@ -56,6 +56,20 @@ def sh(command, root=True):
     return r.stdout.strip()
 
 
+TOOL = "/usr/bin/manzolo-disk-clone"
+
+
+def tool(script=None):
+    """Another tool in the place of the real one ("" for none at all); with nothing, the real one again."""
+    sh("[ -e {0}.off ] || mv {0} {0}.off; rm -f {0}".format(TOOL))
+    if script is None:
+        sh("mv {0}.off {0}".format(TOOL))
+    elif script:
+        with open("/tmp/tool", "w") as f:
+            f.write("#!/bin/bash\n" + script + "\n")
+        sh("install -m 755 /tmp/tool " + TOOL)
+
+
 def lab(command):
     """The same, with the helpers of lib.sh."""
     return sh("cd /lab/guest; . ./lib.sh; " + command)
@@ -136,7 +150,7 @@ class App:
         self.errors = open("/tmp/stderr.txt", "w+")
         env = dict(os.environ, MANZOLO_DISKS_LANGUAGE="en", **environment)
         self.process = subprocess.Popen(["manzolo-disks"], env=env, stderr=self.errors, stdout=subprocess.DEVNULL)
-        self.known = None
+        self.known, self.killed = None, False
         if not until(lambda: self.main(), 15):
             raise Gone("the window does not come")
         self.window = until(lambda: self.ids(), 5)
@@ -221,7 +235,7 @@ class App:
     # ---- disks
     def listing(self):
         """The disks as they are drawn: when one has just come or gone, as they were before."""
-        now, drawn = self.read(), len(self.views())
+        now, drawn = (self.read() if os.path.exists(TOOL) else [[], {}]), len(self.views())
         if len(now[0]) == drawn or not self.known:
             self.known = now
         return self.known
@@ -372,7 +386,7 @@ class App:
             print("       " + sh("gdb -p %d -batch -ex 'print (void*)gtk_grab_get_current()' -ex 'bt 12' 2>/dev/null | tail -n 14" % self.process.pid).replace("\n", "\n       "))
         return check(name + ": the window answers", not wrong, wrong)
 
-    def end(self, name):
+    def end(self, name, picked=False):
         """Closed with its button; what it wrote on stderr is a fault."""
         if self.process.poll() is None:
             for _ in range(3):
@@ -386,11 +400,14 @@ class App:
             code = until(lambda: self.process.poll() is not None, 6)
             if not check(name + ": it closes", code):
                 self.shot(name + " not closed")
+                self.killed = True
                 os.kill(self.process.pid, signal.SIGKILL)
         self.process.wait()
-        if self.process.returncode not in (0, -9):
+        if self.process.returncode != 0 and not self.killed:
             bad(name + ": it ends well", "status %s" % self.process.returncode)
         self.errors.seek(0)
+        # GTK 3.24 says gtk_widget_event of its own box that opens a file, when Enter closes it
         faults = [line.strip() for line in self.errors if re.search("CRITICAL|WARNING|Traceback|ERROR", line)
+                  and not (picked and "gtk_widget_event: assertion" in line)
                   and not re.search("dconf|ATK_IS_COMPONENT|accessibility bus|recently-used|gail|atk-bridge", line)]
         check(name + ": nothing to complain about on stderr", not faults, " / ".join(sorted({re.sub(r"\S*:\d+\)|\d\d:\d\d:[\d.]+", "", f) for f in faults})[:4]))

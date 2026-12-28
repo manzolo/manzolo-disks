@@ -93,4 +93,9 @@ void   md_run_free (MdRun *run);
 /* The text of "--list", read at once. NULL and an error when it cannot be. */
 gchar *md_list_disks (GError **error);
 
+/* The number the kernel gives to a disk when it comes, never given twice:
+ * another disk under the same name has another one, whatever it says of
+ * itself. NULL when the disk is not there. Free with g_free. */
+gchar *md_disk_sequence (const gchar *disk);
+
 #endif

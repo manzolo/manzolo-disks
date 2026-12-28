@@ -61,4 +61,5 @@ for sections in "$@"; do
     ( LAB_DIR=$DIR LAB_SOURCE=$stage/source LAB_SLOT=${VM_NAME:-w}$slot ONLY=$sections "$stage/lab/lab.sh" run manzolo-disks < /dev/null | sed "s/^/[$sections] /"; exit "${PIPESTATUS[0]}" ) &
 done
 while [ "$(jobs -rp | wc -l)" -gt 0 ]; do wait -n || failed=1; done
+rm -rf "${stage:?}"
 exit $failed
