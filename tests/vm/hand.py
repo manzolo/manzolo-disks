@@ -56,7 +56,9 @@ def sh(command, root=True):
     return r.stdout.strip()
 
 
-TOOL = "/usr/local/bin/manzolo-disk-clone"
+# where the package puts the command: /usr/local/bin on Debian and Ubuntu, /usr/bin on Fedora and Arch
+TOOL = next((p for p in ("/usr/local/bin/manzolo-disk-clone", "/usr/bin/manzolo-disk-clone") if os.path.exists(p)),
+            "/usr/local/bin/manzolo-disk-clone")
 
 
 def tool(script=None):
