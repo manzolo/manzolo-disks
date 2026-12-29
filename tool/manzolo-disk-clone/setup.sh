@@ -82,9 +82,9 @@ check_dependencies() {
         if ! command -v "$cmd" &> /dev/null; then
             log "Error: $cmd not found!"
             case $cmd in
-                pv)      echo "Install with: sudo apt-get install pv" ;;
-                parted)  echo "Install with: sudo apt-get install parted" ;;
-                *)       echo "Install with: sudo apt-get install qemu-utils dialog" ;;
+                pv)      echo "Install the package pv" ;;
+                parted)  echo "Install the package parted" ;;
+                *)       echo "Install the packages dialog and qemu-utils (qemu-img on Fedora and Arch)" ;;
             esac
             exit 1
         fi

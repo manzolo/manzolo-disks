@@ -1,0 +1,140 @@
+# What can be tried without disks: the tool with every command that writes replaced, the window on a
+# display nobody sees, the packages built and installed, on Debian, Ubuntu, Fedora and Arch. The copies
+# themselves are tried in virtual machines, on the author's computer: tests/lab/run.sh,
+# tests/lab/other-linux.sh and tests/vm/run.sh.
+#
+# A version tag (v1.2.3) also puts the packages in a GitHub release. A release to be made again:
+# Actions > "Test and release" > Run workflow, with its tag.
+name: Test and release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Version tag to release (v1.2.3); empty: only the tests'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  tool:
+    name: The tool (syntax, ShellCheck, tests without devices)
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.sha }}
+      - name: Install what the tests use
+        # update first: the package index of the runner image can name versions the archive no longer has
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck gdisk dosfstools parted util-linux file qemu-utils jq dialog
+      - name: Syntax
+        run: for f in tool/manzolo-disk-clone.sh tool/manzolo-disk-clone/*.sh tests/tool/*.sh tests/lab/*.sh tests/vm/*.sh; do bash -n "$f" || exit 1; done
+      - name: ShellCheck
+        run: shellcheck -S warning -x tool/manzolo-disk-clone.sh
+      - name: Without root it says so at once; --help and --version answer to anybody
+        run: bash tests/tool/root-required-test.sh
+      - name: The disk of the system is never a target
+        run: bash tests/tool/safety-test.sh
+      - name: An operation stops at the first command that fails
+        run: bash tests/tool/menu-errors-test.sh
+      - name: The partition table is copied as it is
+        run: bash tests/tool/partition-table-test.sh
+      - name: An image that fits on a smaller disk is known
+        run: bash tests/tool/smaller-disk-test.sh
+
+  packages:
+    name: Debian and Ubuntu (built with the tests of the window, installed, started)
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.sha }}
+      - name: Build
+        run: make deb
+      - name: Install and start, on Debian 13 and on Ubuntu 26.04
+        run: make deb-check
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: dist/*.deb
+          if-no-files-found: error
+
+  linux:
+    # The packages of the other Linuxes, each made, with the same tests, and tried in a clean
+    # container of its own.
+    name: ${{ matrix.system }} (built with the tests, installed, started)
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [fedora, arch]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.sha }}
+      - name: Built, installed and started
+        run: packaging/check-linux.sh "$(packaging/build-linux.sh ${{ matrix.system }})"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.system }}
+          path: |
+            dist/*.rpm
+            dist/*.pkg.tar.zst
+          if-no-files-found: error
+
+  release:
+    name: The release, with the packages
+    needs: [tool, packages, linux]
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.sha }}
+      - name: The packages, from the jobs above
+        uses: actions/download-artifact@v8
+        with:
+          pattern: '{packages,fedora,arch}'
+          merge-multiple: true
+          path: dist
+      - name: The tag is the version of the sources, and the six packages are there
+        run: |
+          version=$(sed -n "s/^  version: '\(.*\)',$/\1/p" meson.build)
+          [ "v$version" = "$TAG" ] || { echo "the tag is $TAG, meson.build says $version" >&2; exit 1; }
+          ls dist/manzolo-disks_"$version"_amd64.deb dist/manzolo-disk-clone_"$version"_all.deb \
+             dist/manzolo-disks-"$version"-1.fc*.x86_64.rpm dist/manzolo-disk-clone-"$version"-1.fc*.noarch.rpm \
+             dist/manzolo-disks-"$version"-1-x86_64.pkg.tar.zst dist/manzolo-disk-clone-"$version"-1-any.pkg.tar.zst
+      - name: The release
+        run: |
+          deb=$(basename dist/manzolo-disks_*.deb) debtool=$(basename dist/manzolo-disk-clone_*.deb)
+          rpm=$(basename dist/manzolo-disks-*.rpm) rpmtool=$(basename dist/manzolo-disk-clone-*.rpm)
+          arch=$(basename dist/manzolo-disks-*.pkg.tar.zst) archtool=$(basename dist/manzolo-disk-clone-*.pkg.tar.zst)
+          notes="Two packages of the same version: the window, and the tool that does the work. They are installed together.
+
+          | System | How |
+          |---|---|
+          | Debian 13, Ubuntu 26.04 and newer | \`sudo apt install ./$deb ./$debtool\` |
+          | Fedora ($(echo "$rpm" | grep -o 'fc[0-9]*')) | \`sudo dnf install ./$rpm ./$rpmtool\` |
+          | Arch, Manjaro, EndeavourOS | \`sudo pacman -U $arch $archtool\` |
+
+          The tool alone, for the terminal, is the package \`manzolo-disk-clone\`.
+
+          A personal project, provided as is: it writes whole disks. On Debian and Ubuntu it is used every day; on Fedora and Arch it has been tried in virtual machines only."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.deb dist/*.rpm dist/*.pkg.tar.zst --clobber
+          else
+            gh release create "$TAG" dist/*.deb dist/*.rpm dist/*.pkg.tar.zst --verify-tag \
+              --title "Manzolo Disks ${TAG#v}" --notes "$notes"
+          fi

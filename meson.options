@@ -1,0 +1,6 @@
+# Where the package of manzolo-disk-clone puts its command: pkexec is told
+# this path, to ask for the password with the words of data/*.policy.in.
+# The Debian package has always had it in /usr/local/bin; those of Fedora
+# and of Arch, where a package stays out of /usr/local, in /usr/bin.
+option('tool', type: 'string', value: '/usr/local/bin/manzolo-disk-clone',
+  description: 'Full path of the installed manzolo-disk-clone')

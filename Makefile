@@ -2,7 +2,7 @@
 BUILD  ?= build
 PREFIX ?= /usr/local
 
-.PHONY: help build test run install uninstall clean deb deb-check
+.PHONY: help build test run install uninstall clean deb deb-check rpm arch linux-check
 
 help: ## Show this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -34,6 +34,16 @@ deb: ## Build the two Debian packages, window and tool, in a clean Debian 13 con
 deb-check: ## Install the two packages of dist/ in clean containers and start them
 	packaging/check-deb.sh "$(WINDOW)" debian:13
 	packaging/check-deb.sh "$(WINDOW)" ubuntu:26.04
+
+rpm: ## Build the two packages of Fedora, in a clean Fedora container (dist/)
+	packaging/build-linux.sh fedora
+
+arch: ## Build the two packages of Arch, in a clean Arch container (dist/)
+	packaging/build-linux.sh arch
+
+linux-check: ## Install the Fedora and Arch packages of dist/ in clean containers and start them
+	packaging/check-linux.sh "$$(ls -t dist/manzolo-disks-$(VERSION)-*.rpm | head -n 1)"
+	packaging/check-linux.sh "$$(ls -t dist/manzolo-disks-$(VERSION)-*.pkg.tar.zst | head -n 1)"
 
 clean: ## Delete the build folder
 	rm -rf $(BUILD)

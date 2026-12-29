@@ -1,7 +1,7 @@
 project('manzolo-disks', 'c',
-  version: '3.1.0',
+  version: '3.2.0',
   license: 'MIT',
-  meson_version: '>= 0.56',
+  meson_version: '>= 1.1',
   default_options: [
     'c_std=gnu11',
     'warning_level=2',
@@ -63,7 +63,10 @@ install_data('data' / app_id + '.svg',
 )
 # So that pkexec asks for the password with words of ours, and keeps the yes
 # for a few minutes: the tool is run more than once for one copy.
-install_data('data' / app_id + '.policy',
+configure_file(
+  input: 'data' / app_id + '.policy.in',
+  output: app_id + '.policy',
+  configuration: {'TOOL': get_option('tool')},
   install_dir: get_option('datadir') / 'polkit-1' / 'actions',
 )
 

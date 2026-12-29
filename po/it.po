@@ -87,8 +87,8 @@ msgstr "Non è stato possibile leggere i dischi."
 msgid "Reading the disks…"
 msgstr "Leggo i dischi…"
 
-msgid "manzolo-disk-clone is not installed: it is the tool that does the work.\n\nsudo apt install manzolo-disk-clone"
-msgstr "manzolo-disk-clone non è installato: è lo strumento che fa il lavoro.\n\nsudo apt install manzolo-disk-clone"
+msgid "manzolo-disk-clone is not installed: it is the tool that does the work.\n\nIts package is manzolo-disk-clone."
+msgstr "manzolo-disk-clone non è installato: è lo strumento che fa il lavoro.\n\nIl suo pacchetto è manzolo-disk-clone."
 
 msgid "_Cancel"
 msgstr "_Annulla"
@@ -387,8 +387,8 @@ msgstr "%s è montata su %s. Prima smontala (tasto destro su di lei), poi riprov
 msgid "It could not be done"
 msgstr "Non è stato possibile"
 
-msgid "udisksctl is not installed: it is the program that mounts and disconnects.\n\nsudo apt install udisks2"
-msgstr "udisksctl non è installato: è il programma che monta e scollega.\n\nsudo apt install udisks2"
+msgid "udisksctl is not installed: it is the program that mounts and disconnects.\n\nIts package is udisks2."
+msgstr "udisksctl non è installato: è il programma che monta e scollega.\n\nIl suo pacchetto è udisks2."
 
 msgid "No partition is chosen"
 msgstr "Nessuna partizione scelta"

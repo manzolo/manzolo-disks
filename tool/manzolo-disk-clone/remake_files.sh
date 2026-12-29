@@ -40,7 +40,9 @@ xfs_features() {
         | grep -Evx 'ATTR|ATTR2|DALIGN|QUOTA|[UGP]QUOTA|[A-Z]*QUOTA[A-Z_]*|NEEDSREPAIR|' | LC_ALL=C sort
 }
 # those this tool knows how to ask mkfs.xfs for
-XFS_KNOWN="V5 NLINK DIRV2 ALIGN LOGV2 EXTFLG MOREBITS LAZYSBCOUNT PROJID32BIT CRC FTYPE FINOBT SPARSE_INODES RMAPBT REFLINK INOBTCNT BIGTIME NREXT64"
+XFS_KNOWN="V5 NLINK DIRV2 ALIGN LOGV2 EXTFLG MOREBITS LAZYSBCOUNT PROJID32BIT CRC FTYPE FINOBT SPARSE_INODES RMAPBT REFLINK INOBTCNT BIGTIME NREXT64 EXCHANGE PARENT METADIR"
+# xfs_mkfs_knows OPTION: the mkfs.xfs of this system can be asked for it (it lists what it takes when it is given nothing)
+xfs_mkfs_knows() { local usage; usage=$(LC_ALL=C mkfs.xfs 2>&1 || true); grep -Eq "(^|[^a-z_])$1=" <<< "$usage"; }
 
 remake_umount() {
     local dir="$FIT_DIR/$1" n
@@ -126,6 +128,11 @@ remake_minimum() {
             for tool in $(xfs_features "$part"); do
                 [[ " $XFS_KNOWN " == *" $tool "* ]] && continue
                 REMAKE_WHY="the XFS on $part is of a kind this tool does not make again ($tool): it can be copied as it is, into a space at least as large"; return 1
+            done
+            # what a newer mkfs.xfs gives by itself (the exchange of ranges, the pointers to the parent, the folder of the metadata): made again only by one that knows them
+            for tool in EXCHANGE:exchange PARENT:parent METADIR:metadir; do
+                grep -q "^versionnum.*[ ,]${tool%%:*}\(,\|\$\)" <<< "$said" || continue
+                xfs_mkfs_knows "${tool##*:}" || { REMAKE_WHY="the XFS on $part is of a kind the mkfs.xfs of this system does not make (${tool%%:*}): it can be copied as it is, into a space at least as large"; return 1; }
             done
             grep -q '^versionnum.*[ ,]V5\(,\|$\)' <<< "$said" || { REMAKE_WHY="the XFS on $part is of the old format (V4), that a new mkfs.xfs does not make: it can be copied as it is, into a space at least as large"; return 1; }
             [ "$(sed -n 's/^logstart = //p' <<< "$said")" != 0 ] || { REMAKE_WHY="the XFS on $part has its log on another device: it can be copied as it is, into a space at least as large"; return 1; }
@@ -224,6 +231,10 @@ remake_copy() {
             if [ "$keep" = true ] && [ -n "$id" ]; then a+=",uuid=$id"; fi
             opts=(-f -q -m "$a" -i "sparse=$(has SPARSE_INODES),nrext64=$(has NREXT64)" -b "size=$(sed -n 's/^blocksize = //p' <<< "$said")")
             [ -z "$label" ] || opts+=(-L "$label")
+            # asked for only where the original has them: an older mkfs.xfs does not know the words
+            [ "$(has EXCHANGE)" = 0 ] || opts+=(-i exchange=1)
+            [ "$(has PARENT)" = 0 ] || opts+=(-n parent=1)
+            [ "$(has METADIR)" = 0 ] || opts+=(-m metadir=1)
             unset -f has
             mkfs.xfs "${opts[@]}" "$target" >> "$LOGFILE" 2>&1 || { log "    ❌ mkfs.xfs could not make a filesystem with the features of the original (see the log)"; return 1; }
             # a newer mkfs.xfs adds what the system that uses the original may not read: asked again without

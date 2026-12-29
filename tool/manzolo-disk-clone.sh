@@ -1,11 +1,11 @@
 #!/bin/bash
 # PKG_NAME: manzolo-disk-clone
-# PKG_VERSION: 3.1.0
+# PKG_VERSION: 3.2.0
 # PKG_SECTION: admin
 # PKG_PRIORITY: optional
 # PKG_ARCHITECTURE: all
-# PKG_DEPENDS: bash (>= 4.0), dialog, partclone, qemu-utils, parted, gdisk, pv, dmsetup
-# PKG_RECOMMENDS: cryptsetup, lvm2, manzolo-dialog, rsync, dosfstools, exfatprogs, xfsprogs
+# PKG_DEPENDS: bash (>= 4.0), dialog, partclone, qemu-utils, parted, gdisk, pv, dmsetup, bc, procps
+# PKG_RECOMMENDS: cryptsetup, lvm2, manzolo-dialog, rsync, dosfstools, exfatprogs, xfsprogs, python3
 # PKG_SUGGESTS: pv
 # PKG_MAINTAINER: Manzolo <manzolo@libero.it>
 # PKG_DESCRIPTION: Clone disks between physical and virtual formats

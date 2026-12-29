@@ -85,7 +85,7 @@ check_partclone_tools() {
 
     if [ "$partclone_found" = false ]; then
         log "Warning: No partclone tools found!"
-        log "For optimal cloning, install with: sudo apt-get install partclone"
+        log "For optimal cloning, install the package partclone"
         log "The script will work with basic dd cloning."
         sleep 2
     else
@@ -106,7 +106,7 @@ check_uuid_tools() {
 
     if [ ${#missing_uuid_tools[@]} -gt 0 ]; then
         log "Optional UUID tools not found: ${missing_uuid_tools[*]}"
-        log "For complete UUID preservation, install: sudo apt-get install gdisk e2fsprogs ntfs-3g xfsprogs btrfs-progs dosfstools mtools"
+        log "For complete UUID preservation, install the packages: gdisk (gptfdisk on Arch) e2fsprogs ntfs-3g xfsprogs btrfs-progs dosfstools mtools"
         UUID_SUPPORT="partial"
     else
         log "✅ Full UUID preservation support available"
@@ -134,7 +134,7 @@ check_optional_tools() {
     if [ ${#missing_tools[@]} -gt 0 ]; then
         log "Optional optimization tools not found:"
         log "  ${missing_tools[*]}"
-        log "For best results, install with: sudo apt-get install partclone zerofree"
+        log "For best results, install the packages partclone and zerofree"
         log "The script will work without them but with reduced optimization."
         sleep 3
     fi

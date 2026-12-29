@@ -77,13 +77,24 @@ can be stopped.
 
 ## Install
 
-```bash
-sudo apt install ./manzolo-disks_3.1.0_amd64.deb ./manzolo-disk-clone_3.1.0_all.deb
-```
+The packages are in the [releases](https://github.com/manzolo/manzolo-disks/releases):
+
+| System | How |
+|---|---|
+| Debian 13, Ubuntu 26.04 and newer | `sudo apt install ./manzolo-disks_3.2.0_amd64.deb ./manzolo-disk-clone_3.2.0_all.deb` |
+| Fedora | `sudo dnf install ./manzolo-disks-3.2.0-1.fc45.x86_64.rpm ./manzolo-disk-clone-3.2.0-1.fc45.noarch.rpm` |
+| Arch, Manjaro, EndeavourOS | `sudo pacman -U manzolo-disks-3.2.0-1-x86_64.pkg.tar.zst manzolo-disk-clone-3.2.0-1-any.pkg.tar.zst` |
 
 Two packages of the same version: the window asks for the tool of exactly
 its version, so the two cannot be out of step. The tool alone, for the
-terminal: `sudo apt install ./manzolo-disk-clone_3.1.0_all.deb`.
+terminal, is the package `manzolo-disk-clone`.
+
+On Debian and Ubuntu it is used every day. On Fedora and Arch it has been
+tried in virtual machines only (`tests/lab/other-linux.sh`), not on a
+computer. On Arch the tools of each filesystem are optional dependencies:
+`pacman` lists them, and those of the filesystems to copy are to be
+installed (`ntfs-3g` and `ntfsprogs`, `xfsprogs`, `btrfs-progs`, `dosfstools`,
+`exfatprogs`).
 
 Reading and writing whole disks takes the rights of the administrator: the
 program asks for them through `pkexec` (or `sudo`, where it asks nothing, as
@@ -97,6 +108,8 @@ make build        # ./build/manzolo-disks
 make test         # the tests; the window too, where broadwayd is (libgtk-3-bin)
 make deb          # the two packages, built and tested in a Debian 13 container
 make deb-check    # installed and started in clean Debian 13 and Ubuntu 26.04
+make rpm arch     # the packages of Fedora and of Arch, each in its container, with the same tests
+make linux-check  # installed and started in clean Fedora and Arch
 ```
 
 ## Tests
@@ -119,6 +132,8 @@ make deb-check    # installed and started in clean Debian 13 and Ubuntu 26.04
   a thousand checks. It stands, as the battery does, on the lab of
   [BashCollection](https://github.com/manzolo/BashCollection) (`tests/lab`),
   which other tools share: that checkout is needed beside this one.
+  `tests/lab/other-linux.sh fedora|arch` runs the same checks in a machine
+  of Fedora or of Arch, with the packages installed there.
 - `tests/gui-drive.c` drives the same window from the command line with the
   real tool: for a virtual machine made for it, with disks to throw away.
 

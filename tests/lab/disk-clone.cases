@@ -83,7 +83,7 @@ fi
 if want refuse; then
 section "what must not be done"
 mixed_disk "$MIX" one; blank "$TWO"; before=$(hash "$MIX"); two=$(hash "$TWO"); lit=$(hash "$LIT")
-sys=$(lsblk -nro PKNAME "$(findmnt -no SOURCE /)"); sys=/dev/$sys
+sys=$(lsblk -nro PKNAME "$(findmnt -no SOURCE / | sed 's/\[.*\]$//')"); sys=/dev/$sys
 clone; to_disks "(Simple)" "$MIX" "$sys"; see "running system"; result "the system disk is refused as a target" $?
 keys Enter; see "not completed" && keys Enter; leave system
 clone; to_disks "(Simple)" "$MIX" "$LIT"; see "too small"; result "a target too small is refused (simple)" $?; keys Enter; see "not completed" && keys Enter; leave small
@@ -102,9 +102,9 @@ screen | grep -q "WITH UUID"; [ $? = 1 ]; result "a source with no partitions is
 clone; to_disks "(Simple)" "$TWO" "$MIX"; see "ontinue?" && yes; see "type exactly" && line DESTROY; see "still in use" 20; result "a target with an active LVM is refused" $?; keys Enter; see "not completed" && keys Enter; leave lvm
 vgchange -qq -an vgone
 is "and was not written" "$(hash "$MIX")" "$before"
-ui clone "cd /work; bash $TOOL --dry-run"; see "DRY RUN" 30
+ui clone "cd /work; bash $TOOL --dry-run"; see "DRY RUN" 30; see "Select cloning type" 30
 to_disks "(Simple)" "$MIX" "$TWO"; see "ontinue?" && yes; see "SIMULATE" && line SIMULATE; see "Dry Run Complete" 20 && keys Enter; leave dry
-ui clone "cd /work; bash $TOOL --dry-run"; see "DRY RUN" 30
+ui clone "cd /work; bash $TOOL --dry-run"; see "DRY RUN" 30; see "Select cloning type" 30
 to_disks "UUID Pres" "$MIX" "$TWO"; see "WITH UUID" && yes; see "SIMULATE" && line SIMULATE; see "Dry Run Complete" 20 && keys Enter; leave dry-uuid
 is "a dry run writes nothing" "$(hash "$TWO") $(hash "$MIX")" "$two $before"
 fi
@@ -341,7 +341,7 @@ is "the list: where a partition begins and how large it is" "$(cut -f5,6 <<< "$r
 is "the list: its filesystem and its label" "$(cut -f7,11 <<< "$row")" "ext4${T}linux"
 u=$(cut -f8 <<< "$row"); [ "$u" -gt 3000000 ] 2>/dev/null && [ "$u" -lt "$(blockdev --getsize64 "$p")" ]; result "the list: how much of it is in use" $? "$u"
 for n in 1 3 5 6; do u=$(grep "^part$T$(part "$MIX" $n)$T" <<< "$out" | cut -f8); [ "$u" -gt 100000 ] 2>/dev/null; result "the list: in use, partition $n" $? "$u"; done
-sys=$(lsblk -nrso NAME,TYPE "$(findmnt -no SOURCE /)" | awk '$2 == "disk" { print "/dev/" $1 }' | head -n 1)
+sys=$(lsblk -nrso NAME,TYPE "$(findmnt -no SOURCE / | sed 's/\[.*\]$//')" | awk '$2 == "disk" { print "/dev/" $1 }' | head -n 1)
 is "the list: the disk of the system is marked" "$(grep "^disk$T$sys$T" <<< "$out" | cut -f6)" yes
 is "the source is as before" "$(hash "$MIX")" "$before"
 
@@ -523,7 +523,7 @@ pasted "ext4 on an empty disk" "$MIX" 2 "$OUT" 1 new
 is "it begins on the first megabyte" "$(begins "$(part "$OUT" 1)")" 1048576
 is "it is as large as the original" "$(blockdev --getsize64 "$(part "$OUT" 1)")" "$(blockdev --getsize64 "$(part "$MIX" 2)")"
 
-m=$(mktemp -d); mount -o ro,noload "$(part "$MIX" 3)" "$m"; tab=$(table "$OUT")
+m=$(mktemp -d); mount -o ro "$(part "$MIX" 3)" "$m"; tab=$(table "$OUT")
 paste --source "$(part "$MIX" 3)" --target "$OUT" --yes; status "a partition that is in use: status 1" 1; said message "is in use"; result "and the reason" $?
 umount "$m"; rmdir "$m"; is "the table is as before" "$(table "$OUT")" "$tab"
 
@@ -584,7 +584,7 @@ settle "$OUT"; sgdisk -i 13 "$OUT" | grep -q 'C12A7328-F81F-11D2-BA4B-00A0C93EC9
 is "its files" "$(contents_of "$(part "$OUT" 13)")" "$(contents_of "$(part "$MIX" 1)")"
 
 # what must not be done
-tab=$(table "$OUT"); sys=$(lsblk -nrso NAME,TYPE "$(findmnt -no SOURCE /)" | awk '$2 == "disk" { print "/dev/" $1 }' | head -n 1)
+tab=$(table "$OUT"); sys=$(lsblk -nrso NAME,TYPE "$(findmnt -no SOURCE / | sed 's/\[.*\]$//')" | awk '$2 == "disk" { print "/dev/" $1 }' | head -n 1)
 paste --source "$MIX" --target "$OUT" --yes; status "a whole disk as the partition: status 1" 1; said message "is not a partition"; result "and the reason" $?
 paste --source "$(part "$MIX" 12)" --target "$(part "$OUT" 1)" --yes; status "a partition as the disk: status 1" 1
 paste --source "$(part "$MIX" 12)" --target "$sys" --yes; status "on the disk of the system: status 1" 1
@@ -631,7 +631,7 @@ code_of() { sgdisk -i "$2" "$1" | sed -n 's/^Partition GUID code: \([^ ]*\).*/\1
 # holds NAME PARTITION: a file written in it is read back
 holds() { local m; m=$(mktemp -d); mount "$2" "$m" && seq 1 50000 > "$m/numbers" && umount "$m" && mount -o ro "$2" "$m" && [ "$(sha1sum < "$m/numbers")" = "$(seq 1 50000 | sha1sum)" ]; result "$1: it holds files" $?; umount "$m" 2>/dev/null; rmdir "$m"; }
 MiB=1048576; blank "$OUT" "$TWO"; zero=$(head -c 4194304 /dev/zero | sha256sum | cut -d' ' -f1)
-sys=$(lsblk -nrso NAME,TYPE "$(findmnt -no SOURCE /)" | awk '$2 == "disk" { print "/dev/" $1 }' | head -n 1)
+sys=$(lsblk -nrso NAME,TYPE "$(findmnt -no SOURCE / | sed 's/\[.*\]$//')" | awk '$2 == "disk" { print "/dev/" $1 }' | head -n 1)
 
 new --size $((100 * MiB)) --label data; status "a question waits: status 3" 3
 said confirm "has no partition table"; result "it tells that a table will be written" $?
@@ -697,7 +697,7 @@ del --source "$p"; status "a question waits: status 3" 3; said confirm "EVERYTHI
 is "nothing was changed" "$(table "$OUT")" "$tab"
 m=$(mktemp -d); mount -o ro "$p" "$m"; del --source "$p" --yes; status "a partition in use: status 1" 1; umount "$m"; rmdir "$m"
 del --source "$OUT" --yes; status "a disk is not a partition: status 1" 1
-del --source "$(findmnt -no SOURCE /)" --yes; status "a partition of the system: status 1" 1
+del --source "$(findmnt -no SOURCE / | sed 's/\[.*\]$//')" --yes; status "a partition of the system: status 1" 1
 is "nothing was changed, still" "$(table "$OUT")" "$tab"
 del --source "$p" --approve "$(batch --batch delete-partition --source "$p"; token)"; status "with its token: status 0" 0
 [ ! -b "$p" ]; result "it is not there" $?
@@ -1056,6 +1056,10 @@ for late in 0 0.05 0.2 1 3; do
     env -u TERM bash "$TOOL" --batch partition --source "$(part "$OUT" 2)" --target "$NVA" --at "$hole" --size max --yes < /dev/null > /work/small.out 2>&1 & run=$!
     caught=no; for ((n = 0; n < 600; n++)); do if dmsetup ls 2>/dev/null | grep -q manzolo_fit; then caught=yes; break; fi; kill -0 $run 2>/dev/null || break; sleep 0.05; done
     sleep "$late"
+    # on a faster system the work can be over by then: there is nothing to stop, and the disk is made ready again
+    if [ "$late" = 3 ] && ! kill -0 $run 2>/dev/null; then
+        st=0; wait $run || st=$?; is "a stop $late s after: the work had ended by then, well" "$caught $st" "yes 0"; target; continue
+    fi
     bash "$TOOL" --stop "$(awk -F'\t' '$2 == "pid" { print $3 }' /work/small.out | head -n 1)" 2>/dev/null; st=0; wait $run || st=$?
     is "a stop $late s after the filesystem began to be made smaller: caught at work, status 1" "$caught $st" "yes 1"
     sleep 1; settle "$NVA"

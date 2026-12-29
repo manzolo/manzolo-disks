@@ -697,7 +697,7 @@ md_window_refresh (GtkWidget *window)
   if (w->listing == NULL)
     {
       gtk_label_set_text (GTK_LABEL (w->nothing_label),
-                          _("manzolo-disk-clone is not installed: it is the tool that does the work.\n\nsudo apt install manzolo-disk-clone"));
+                          _("manzolo-disk-clone is not installed: it is the tool that does the work.\n\nIts package is manzolo-disk-clone."));
       gtk_stack_set_visible_child_name (GTK_STACK (w->stack), "nothing");
       set_status (w, error->message);
       g_clear_error (&error);
@@ -2065,7 +2065,7 @@ chore_next (Chore *chore)
   if (process == NULL)
     {
       g_clear_error (&error);
-      chore_end (chore, _("udisksctl is not installed: it is the program that mounts and disconnects.\n\nsudo apt install udisks2"));
+      chore_end (chore, _("udisksctl is not installed: it is the program that mounts and disconnects.\n\nIts package is udisks2."));
       return;
     }
   g_subprocess_communicate_utf8_async (process, NULL, NULL, chore_done, chore);

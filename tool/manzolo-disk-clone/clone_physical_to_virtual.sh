@@ -243,10 +243,15 @@ p2v_release() {
 }
 
 # An image of a disk has the private files of everybody on it: it is made readable by its owner
-# only (umask of run_operation), and its owner is who asked for it with sudo.
+# only (umask of run_operation), and its owner is who asked for it, with sudo or (the window) with
+# pkexec, which tells the user and not the group.
 give_to_user() {
-    if [[ "${SUDO_UID:-}" =~ ^[0-9]+$ && "${SUDO_GID:-}" =~ ^[0-9]+$ ]]; then
-        chown "$SUDO_UID:$SUDO_GID" "$1" 2>/dev/null || true
+    local uid="${SUDO_UID:-}" gid="${SUDO_GID:-}"
+    if [[ ! "$uid" =~ ^[0-9]+$ || ! "$gid" =~ ^[0-9]+$ ]] && [[ "${PKEXEC_UID:-}" =~ ^[0-9]+$ ]]; then
+        uid=$PKEXEC_UID; gid=$(id -g "$uid" 2>/dev/null || true)
+    fi
+    if [[ "$uid" =~ ^[0-9]+$ && "$gid" =~ ^[0-9]+$ ]]; then
+        chown "$uid:$gid" "$1" 2>/dev/null || true
     fi
 }
 

@@ -13,7 +13,10 @@
 #
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
+# a machine made with the packages installed (other-linux.sh) says where their tool is: that one is tried
+[ -s /etc/lab-tool ] && TOOL=$(cat /etc/lab-tool)
 TOOL=${TOOL:-$SRC/tool/manzolo-disk-clone.sh}
+echo "the tool tried: $TOOL ($(bash "$TOOL" --version 2>&1 | head -n 1)) on $(. /etc/os-release; echo "$PRETTY_NAME")"
 # shellcheck disable=SC2034  # read by disk-clone.cases
 DEB=$(by DEB) OUT=$(by OUT) MIX=$(by MIX) TWO=$(by TWO) LIT=$(by LIT) NVA=$(by NVA) NVB=$(by NVB)
 mkdir -p /work && cd /work || exit 1
