@@ -9,8 +9,10 @@
  * of their buttons. With FAKE_FAIL=list only the page of the failure is seen.
  */
 #include <gtk/gtk.h>
+#include <math.h>
 #include <string.h>
 
+#include "diskview.h"
 #include "engine.h"
 #include "i18n.h"
 #include "settings.h"
@@ -281,6 +283,31 @@ idle (void)
 }
 
 static gboolean fails_from_the_start;
+
+/* What the mouse does on a widget, as the server would tell it. */
+static void
+mouse (GtkWidget *widget, GdkEventType type, gdouble x, gdouble y)
+{
+  GdkEvent *event = gdk_event_new (type);
+  GdkSeat  *seat = gdk_display_get_default_seat (gtk_widget_get_display (widget));
+
+  if (type == GDK_MOTION_NOTIFY)
+    {
+      event->motion.window = g_object_ref (gtk_widget_get_window (widget));
+      event->motion.x = x;
+      event->motion.y = y;
+    }
+  else
+    {
+      event->button.window = g_object_ref (gtk_widget_get_window (widget));
+      event->button.x = x;
+      event->button.y = y;
+      event->button.button = 1;
+    }
+  gdk_event_set_device (event, gdk_seat_get_pointer (seat));
+  gtk_widget_event (widget, event);
+  gdk_event_free (event);
+}
 
 static gboolean
 tick (gpointer data)
@@ -685,6 +712,31 @@ tick (gpointer data)
     case 49:
       if ((box = seen ("md-new-partition")) == NULL || ticks_in_step < 3)
         break;
+      {
+        /* the size with the mouse: pressed in the middle of the room it is
+         * half of it, dragged to its end all of it, and then let go */
+        GtkWidget *view = inside (box, GTK_TYPE_DRAWING_AREA);
+        GtkSpinButton *size = GTK_SPIN_BUTTON (named (box, "md-size"));
+        gdouble left, edge, right, middle, low, most, half;
+
+        gtk_spin_button_get_range (size, &low, &most);
+        CHECK (md_disk_view_piece_span (view, &left, &edge, &right, &middle) && right > left);
+        CHECK (gtk_spin_button_get_value (size) == most && edge == right);
+        mouse (view, GDK_BUTTON_PRESS, (left + right) / 2, middle);
+        half = gtk_spin_button_get_value (size);
+        CHECK (half > most * 0.45 && half < most * 0.55);
+        CHECK (md_disk_view_piece_span (view, &left, &edge, &right, &middle) &&
+               fabs (edge - (left + right) / 2) < 4);
+        shot (box, "22-new-partition-dragged.png");
+        mouse (view, GDK_MOTION_NOTIFY, left + (right - left) / 4, middle);
+        CHECK (gtk_spin_button_get_value (size) < half);
+        mouse (view, GDK_MOTION_NOTIFY, right + 40, middle);
+        CHECK (gtk_spin_button_get_value (size) == most);
+        mouse (view, GDK_BUTTON_RELEASE, right, middle);
+        /* let go, moving the pointer changes nothing */
+        mouse (view, GDK_MOTION_NOTIFY, left + 5, middle);
+        CHECK (gtk_spin_button_get_value (size) == most);
+      }
       shot (box, "22-new-partition.png");
       gtk_dialog_response (GTK_DIALOG (box), GTK_RESPONSE_OK);
       next ();

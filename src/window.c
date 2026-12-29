@@ -558,6 +558,7 @@ show_information (Window *w, const MdDisk *disk, const MdPartition *p)
       value = gtk_label_new (colon + 2);
       gtk_label_set_xalign (GTK_LABEL (value), 0);
       gtk_label_set_selectable (GTK_LABEL (value), TRUE);
+      gtk_widget_set_can_focus (value, FALSE);   /* no cursor in the first one */
       gtk_label_set_line_wrap (GTK_LABEL (value), TRUE);
       gtk_label_set_max_width_chars (GTK_LABEL (value), 52);
       gtk_grid_attach (GTK_GRID (grid), name, 0, row, 1, 1);
@@ -2477,8 +2478,74 @@ typedef struct {
   const MdDisk *target;
   MdSegment     space;
   guint64       room;
-  GtkWidget    *holder, *fs, *label, *size;
+  GtkWidget    *holder, *fs, *label, *size, *view;
+  gboolean      dragging;
+  gdouble       left, right;   /* of the room, in the drawing, while dragging */
 } NewBox;
+
+/* The size with the mouse: the right edge of the new partition goes where the
+ * pointer is, between the beginning of the room and its end. */
+static void
+new_size_at (NewBox *box, gdouble x)
+{
+  gdouble low, most, step, share, megabytes;
+
+  gtk_spin_button_get_range (GTK_SPIN_BUTTON (box->size), &low, &most);
+  share = CLAMP ((x - box->left) / MAX (1.0, box->right - box->left), 0.0, 1.0);
+  step = most > 20000 ? 100 : most > 2000 ? 10 : 1;
+  /* the end of the room is all of it, to the last megabyte */
+  megabytes = share > 0.99 ? most : MAX (low, floor (share * most / step + 0.5) * step);
+  gtk_spin_button_set_value (GTK_SPIN_BUTTON (box->size), megabytes);
+}
+
+static gboolean
+new_pressed (GtkWidget *view, GdkEventButton *event, gpointer data)
+{
+  NewBox *box = data;
+  gdouble left, edge, right, middle;
+
+  if (event->button != 1 || event->type != GDK_BUTTON_PRESS ||
+      md_disk_view_segment_at (view, event->x, event->y) == NULL ||
+      !md_disk_view_piece_span (view, &left, &edge, &right, &middle) ||
+      event->x < left || event->x > right)
+    return FALSE;
+  box->dragging = TRUE;
+  box->left = left;
+  box->right = right;
+  new_size_at (box, event->x);
+  return TRUE;
+}
+
+static gboolean
+new_moved (GtkWidget *view, GdkEventMotion *event, gpointer data)
+{
+  NewBox    *box = data;
+  gdouble    left, edge, right, middle;
+  GdkCursor *cursor = NULL;
+
+  if (box->dragging)
+    {
+      new_size_at (box, event->x);
+      return TRUE;
+    }
+  /* over the edge that can be taken, the pointer says so */
+  if (md_disk_view_segment_at (view, event->x, event->y) != NULL &&
+      md_disk_view_piece_span (view, &left, &edge, &right, &middle) &&
+      fabs (event->x - edge) <= 6)
+    cursor = gdk_cursor_new_from_name (gtk_widget_get_display (view), "col-resize");
+  gdk_window_set_cursor (gtk_widget_get_window (view), cursor);
+  g_clear_object (&cursor);
+  return FALSE;
+}
+
+static gboolean
+new_released (GtkWidget *view, GdkEventButton *event, gpointer data)
+{
+  NewBox *box = data;
+
+  box->dragging = FALSE;
+  return FALSE;
+}
 
 static void
 new_changed (GtkWidget *widget, gpointer data)
@@ -2500,11 +2567,21 @@ new_changed (GtkWidget *widget, gpointer data)
     part.label = NULL;
   part.size = MIN (box->room, (guint64) (megabytes * 1000 * 1000));
   preview = preview_with (box->target, &part, &box->space, FALSE);
-  view = md_disk_view_new (preview);
-  gtk_container_foreach (GTK_CONTAINER (box->holder), destroy_child, NULL);
+  /* the same drawing all along: the mouse may be holding its edge */
+  if (box->view != NULL)
+    {
+      md_disk_view_set_disk (box->view, preview);
+      g_object_set_data_full (G_OBJECT (box->view), "md-preview", preview, preview_free);
+      return;
+    }
+  box->view = view = md_disk_view_new (preview);
   g_object_set_data_full (G_OBJECT (view), "md-preview", preview, preview_free);
   md_disk_view_set_piece (view, (gint64) MAX ((guint64) 1024 * 1024,
                                              (box->space.start + 1024 * 1024 - 1) / (1024 * 1024) * (1024 * 1024)));
+  gtk_widget_add_events (view, GDK_POINTER_MOTION_MASK | GDK_BUTTON_RELEASE_MASK);
+  g_signal_connect (view, "button-press-event", G_CALLBACK (new_pressed), box);
+  g_signal_connect (view, "motion-notify-event", G_CALLBACK (new_moved), box);
+  g_signal_connect (view, "button-release-event", G_CALLBACK (new_released), box);
   gtk_box_pack_start (GTK_BOX (box->holder), view, FALSE, FALSE, 0);
   gtk_widget_show (view);
 }
@@ -2586,6 +2663,12 @@ on_new_partition (GSimpleAction *action, GVariant *parameter, gpointer data)
   gtk_label_set_xalign (GTK_LABEL (label), 0);
   gtk_box_pack_start (GTK_BOX (content), label, FALSE, FALSE, 0);
   g_free (text);
+  label = gtk_label_new (_("The size with the mouse, too: drag the right edge of the new partition in the drawing."));
+  gtk_label_set_xalign (GTK_LABEL (label), 0);
+  gtk_label_set_line_wrap (GTK_LABEL (label), TRUE);
+  gtk_label_set_max_width_chars (GTK_LABEL (label), 60);
+  gtk_style_context_add_class (gtk_widget_get_style_context (label), "dim-label");
+  gtk_box_pack_end (GTK_BOX (box.holder), label, FALSE, FALSE, 0);
   g_signal_connect (box.fs, "changed", G_CALLBACK (new_changed), &box);
   g_signal_connect (box.label, "changed", G_CALLBACK (new_changed), &box);
   g_signal_connect (box.size, "value-changed", G_CALLBACK (new_changed), &box);
@@ -3272,13 +3355,6 @@ build (Window *w)
                                          _("What can be done with the disk that is chosen"),
                                          menu));
 
-    w->eject = bar_button ("media-eject-symbolic", _("Eject"),
-                           _("Unmount the disk that is chosen and disconnect it: then it can be unplugged"),
-                           "win.eject");
-    gtk_widget_set_name (w->eject, "md-eject");
-    gtk_widget_set_no_show_all (w->eject, TRUE);
-    gtk_widget_show_all (gtk_bin_get_child (GTK_BIN (w->eject)));
-    gtk_header_bar_pack_start (GTK_HEADER_BAR (header), w->eject);
 
     menu = g_menu_new ();
     g_menu_append (menu, _("Image to image…"), "win.convert");
@@ -3296,6 +3372,15 @@ build (Window *w)
     gtk_header_bar_pack_end (GTK_HEADER_BAR (header),
                              bar_button ("view-refresh-symbolic", NULL,
                                          _("Read the disks again (F5)"), "win.refresh"));
+    /* at the right, beside the reading: only the sign, as on a player */
+    w->eject = bar_button ("media-eject-symbolic", NULL,
+                           _("Eject: unmount the disk that is chosen and disconnect it, then it can be unplugged"),
+                           "win.eject");
+    gtk_widget_set_name (w->eject, "md-eject");
+    atk_object_set_name (gtk_widget_get_accessible (w->eject), _("Eject"));
+    gtk_widget_set_no_show_all (w->eject, TRUE);
+    gtk_widget_show_all (gtk_bin_get_child (GTK_BIN (w->eject)));
+    gtk_header_bar_pack_end (GTK_HEADER_BAR (header), w->eject);
   }
 
   w->stack = gtk_stack_new ();

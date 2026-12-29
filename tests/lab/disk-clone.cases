@@ -654,6 +654,13 @@ for f in "ntfs Win 200 EBD0A0A2-B9E5-4433-87C0-68B6B72699C7" "vfat BOOT 64 EBD0A
 done
 new --fs none --size $((10 * MiB)) --yes; status "with no filesystem: status 0" 0
 is "nothing is in it" "$(fs_of "$(part "$OUT" 8)")$(hash "$(part "$OUT" 8)")" "$(head -c $((10 * MiB)) /dev/zero | sha256sum | cut -d' ' -f1)"
+# where an older use of the disk left a filesystem: it must not come back as if it were new
+old=$(( ($(cat /sys/class/block/"$(basename "$(part "$OUT" 8)")"/start) * 512 + 10 * MiB + MiB - 1) / MiB * MiB ))
+mkfs.ext4 -q -F -L ghost -E offset=$old "$OUT" 20M
+new --fs none --at $old --size $((20 * MiB)) --yes; status "with no filesystem, where one was: status 0" 0
+is "it begins where the old one was" "$(( $(cat /sys/class/block/"$(basename "$(part "$OUT" 9)")"/start) * 512 ))" "$old"
+is "and the old one is not found in it" "$(fs_of "$(part "$OUT" 9)")" ""
+sgdisk -d 9 "$OUT" >/dev/null; settle "$OUT"
 tab=$(table "$OUT")
 new --fs zfs --yes; status "a filesystem it does not make: status 1" 1
 new --fs vfat --label "a label too long" --yes; status "a label too long for a FAT: status 1" 1; said message "cannot be given"; result "and the reason" $?

@@ -43,7 +43,9 @@ make_filesystem() {    # PARTITION FILESYSTEM LABEL
         btrfs) [ -z "$3" ] || label=(-L "$3"); mkfs.btrfs -q -f "${label[@]}" "$1" ;;
         xfs) [ -z "$3" ] || label=(-L "$3"); mkfs.xfs -q -f "${label[@]}" "$1" ;;
         swap) [ -z "$3" ] || label=(-L "$3"); mkswap "${label[@]}" "$1" ;;
-        none) return 0 ;;
+        # "no filesystem" is what must be found there: not the one an older use of the
+        # disk left at that place, which would show up as if it had just been made
+        none) wipefs -a "$1" ;;
     esac >> "$LOGFILE" 2>&1
 }
 

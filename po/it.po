@@ -534,8 +534,8 @@ msgstr "Annulla copia"
 msgid "Eject"
 msgstr "Espelli"
 
-msgid "Unmount the disk that is chosen and disconnect it: then it can be unplugged"
-msgstr "Smonta il disco scelto e lo scollega: poi si può staccare"
+msgid "Eject: unmount the disk that is chosen and disconnect it, then it can be unplugged"
+msgstr "Espelli: smonta il disco scelto e lo scollega, poi si può staccare"
 
 msgid "Forget what was copied: nothing was written yet (Esc)"
 msgstr "Dimentica quello che è stato copiato: non è ancora stato scritto niente (Esc)"
@@ -752,3 +752,12 @@ msgstr "%s in uso  ·  %s liberi"
 
 msgid "How much of it is in use is not known."
 msgstr "Quanto è in uso non si sa."
+
+msgid "Type in the table"
+msgstr "Tipo nella tabella"
+
+msgid "The table calls it a partition of Windows, and it holds a filesystem of Linux: the programs of some years ago marked them so. Nothing is wrong, and nothing needs to be changed."
+msgstr "La tabella la chiama partizione di Windows, e dentro c'è un filesystem di Linux: i programmi di qualche anno fa le segnavano così. Non c'è niente di sbagliato e niente da cambiare."
+
+msgid "The size with the mouse, too: drag the right edge of the new partition in the drawing."
+msgstr "La grandezza anche col mouse: trascina nel disegno il bordo destro della nuova partizione."

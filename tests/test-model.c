@@ -285,7 +285,7 @@ test_about (void)
 
   text = md_disk_view_about_partition (disk, g_ptr_array_index (disk->partitions, 1));
   g_assert_true (g_str_has_prefix (text, "/dev/sdb2  —  MSR"));
-  g_assert_nonnull (strstr (text, "Kind: Microsoft reserved"));
+  g_assert_nonnull (strstr (text, "Type in the table: Microsoft reserved"));
   g_assert_nonnull (strstr (text, "Name in the table: Microsoft reserved partition"));
   g_assert_nonnull (strstr (text, "Exact size: 16777216 bytes"));
   g_assert_nonnull (strstr (text, "Begins at: 101 MiB"));
@@ -299,6 +299,10 @@ test_about (void)
   g_assert_nonnull (strstr (text, "Mounted on: /boot/efi"));
   /* it has its filesystem: nothing to explain */
   g_assert_null (strstr (text, "EFI system partition:"));
+  g_free (text);
+  /* an ntfs called "Microsoft basic data" is as it should be: nothing to say */
+  text = md_disk_view_about_partition (disk, g_ptr_array_index (disk->partitions, 2));
+  g_assert_null (strstr (text, "Nothing is wrong"));
   g_free (text);
   text = md_disk_view_about_partition (disk, g_ptr_array_index (disk->partitions, 4));
   g_assert_true (g_str_has_prefix (text, "/dev/sdb5  —  no filesystem"));
@@ -332,6 +336,16 @@ test_about (void)
   g_assert_nonnull (strstr (text, "Partitions: 6"));
   g_assert_nonnull (strstr (text, "Not in a partition: "));
   g_assert_null (strstr (text, "running system"));
+  g_free (text);
+  g_ptr_array_unref (disks);
+
+  /* a filesystem of Linux in a partition the table calls of Windows */
+  disks = md_disks_parse ("disk\t/dev/sda\t50000000000\t512\tgpt\tno\t0\t0\tsata\tS\tM\n"
+                          "part\t/dev/sda1\t/dev/sda\t1\t1048576\t1000000000\text4\t5000000\t/\tMicrosoft basic data\t-\tBasic data partition\n");
+  disk = g_ptr_array_index (disks, 0);
+  text = md_disk_view_about_partition (disk, g_ptr_array_index (disk->partitions, 0));
+  g_assert_nonnull (strstr (text, "Type in the table: Microsoft basic data"));
+  g_assert_nonnull (strstr (text, "Nothing is wrong"));
   g_free (text);
   g_ptr_array_unref (disks);
 }

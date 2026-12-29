@@ -518,7 +518,7 @@ md_disk_view_about_partition (const MdDisk *disk, const MdPartition *p)
   g_string_append_printf (text, "  —  %s", what (p, FALSE));
   if (p->label != NULL)
     g_string_append_printf (text, "  “%s”", p->label);
-  line (text, _("Kind"), p->kind);
+  line (text, _("Type in the table"), p->kind);
   line (text, _("Name in the table"), p->part_name);
   value = md_size_text (p->size);
   if (p->used >= 0)
@@ -553,6 +553,13 @@ md_disk_view_about_partition (const MdDisk *disk, const MdPartition *p)
   line (text, _("Mounted on"), p->mount);
   if (about != NULL && p->type == NULL)
     g_string_append_printf (text, "\n\n%s", _(about));
+  else if (p->type != NULL && p->kind != NULL && g_str_has_prefix (p->kind, "Microsoft") &&
+           (g_str_has_prefix (p->type, "ext") || strcmp (p->type, "xfs") == 0 ||
+            strcmp (p->type, "btrfs") == 0 || strcmp (p->type, "swap") == 0))
+    /* the table says one thing and the partition holds another: who reads
+     * "Microsoft" on a disk of Linux is told that nothing is wrong */
+    g_string_append_printf (text, "\n\n%s",
+                            _("The table calls it a partition of Windows, and it holds a filesystem of Linux: the programs of some years ago marked them so. Nothing is wrong, and nothing needs to be changed."));
   else if (p->type == NULL)
     g_string_append_printf (text, "\n\n%s",
                             _("No filesystem was found in it: empty, never formatted, or of a kind that is not known here."));
@@ -714,6 +721,41 @@ md_disk_view_set_copied (GtkWidget *widget, gboolean copied)
 {
   view_of (widget)->copied = copied;
   gtk_widget_queue_draw (widget);
+}
+
+void
+md_disk_view_set_disk (GtkWidget *widget, const MdDisk *disk)
+{
+  View *view = view_of (widget);
+
+  view->disk = disk;
+  g_array_unref (view->segments);
+  view->segments = md_disk_segments (disk);
+  gtk_widget_queue_draw (widget);
+}
+
+gboolean
+md_disk_view_piece_span (GtkWidget *widget, gdouble *left, gdouble *edge, gdouble *right,
+                         gdouble *middle)
+{
+  View *view = view_of (widget);
+  guint i;
+
+  if (view->piece < 0)
+    return FALSE;
+  lay_out (view, gtk_widget_get_allocated_width (widget) - 2 * PAD);
+  for (i = 0; i < view->segments->len; i++)
+    if (g_array_index (view->segments, MdSegment, i).start == (guint64) view->piece)
+      {
+        *left = g_array_index (view->edges, gdouble, i);
+        *edge = *right = g_array_index (view->edges, gdouble, i + 1);
+        if (i + 1 < view->segments->len &&
+            g_array_index (view->segments, MdSegment, i + 1).partition == NULL)
+          *right = g_array_index (view->edges, gdouble, i + 2);
+        *middle = BAR_TOP + BAR_HEIGHT / 2.0;
+        return TRUE;
+      }
+  return FALSE;
 }
 
 void

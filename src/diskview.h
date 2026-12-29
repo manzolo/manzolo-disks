@@ -21,6 +21,13 @@ void          md_disk_view_set_note (GtkWidget *view, const gchar *note,
 /* The piece of the disk that is chosen, by the byte it begins at; -1: none,
  * the disk as a whole. */
 void          md_disk_view_set_piece (GtkWidget *view, gint64 start);
+/* Another disk in the same drawing: what is being decided, as it changes. */
+void          md_disk_view_set_disk (GtkWidget *view, const MdDisk *disk);
+/* Where the chosen piece is drawn: its left and right edge, where the free
+ * space after it ends (its own right edge, if there is none), and the middle
+ * of the bar. FALSE if no piece is chosen. */
+gboolean      md_disk_view_piece_span (GtkWidget *view, gdouble *left, gdouble *edge,
+                                       gdouble *right, gdouble *middle);
 /* The partition that was copied, by name, or NULL. */
 void          md_disk_view_set_copied_partition (GtkWidget *view,
                                                  const gchar *name);

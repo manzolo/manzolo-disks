@@ -21,8 +21,10 @@ A partition with no filesystem is told for what its table says it is (MSR,
 BIOS boot, extended). Every bar is as long as the others: the small gauge at
 the right of a disk says how large it is beside the largest one. A double
 click on a disk or on a partition, or *Information* in their menus, opens
-everything that is known of it: kind, name in the table, exact size, where it
-begins, what is in use, where it is mounted. The disks are shown one by one
+everything that is known of it: type and name in the table, exact size, where
+it begins, what is in use, where it is mounted. (A partition of Linux that
+the table calls "Microsoft basic data" is not a mistake of the window: older
+programs marked them so, and the window says it.) The disks are shown one by one
 as they are read, and the window says which one is being looked at.
 
 - **Copy and paste a disk.** Click on a disk, *Copy*; click on another,
@@ -59,14 +61,16 @@ as they are read, and the window says which one is being looked at.
   can be kept, for a copy that takes the place of the original.
 - **New, deleted, renamed.** A right click on the free space makes a
   partition in it, with a filesystem (ext4, NTFS, FAT32, exFAT, Btrfs, XFS,
-  swap) or none, of the size that is told. A right click on a partition
+  swap) or none, of the size that is told: as a number, or with the mouse,
+  dragging the right edge of the new partition in the drawing. A right click on a partition
   deletes it, or changes the label of its filesystem and its name in the GPT;
   what is in it is not touched.
 - **Mount, unmount, disconnect.** A right click on a partition mounts it or
   unmounts it; on a disk, *Unmount and disconnect* unmounts all of it and
   switches it off, for it to be unplugged: only a USB disk, not one that is
   inside the computer. When such a disk is chosen the bar has a button for
-  it, *Eject*. This is done by udisks, as
+  it, with the sign of ejecting, at the right beside the one that reads the
+  disks again. This is done by udisks, as
   the file manager does. A disk with something mounted is never changed:
   unmount first.
 - **Disk to image**: QCOW2, VHD, VMDK, VDI, RAW; only what is in use, or
