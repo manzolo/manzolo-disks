@@ -305,6 +305,22 @@ test_about (void)
   g_assert_nonnull (strstr (text, "No filesystem was found in it"));
   g_free (text);
 
+  /* the list as it comes: which disk, which partition is looked at */
+  text = md_reading_text ("reading\t/dev/sdb3\tntfs");
+  g_assert_cmpstr (text, ==, "Reading /dev/sdb3 (ntfs)…");
+  g_free (text);
+  text = md_reading_text ("reading\t/dev/sdb2\t-");
+  g_assert_cmpstr (text, ==, "Reading /dev/sdb2…");
+  g_free (text);
+  text = md_reading_text ("disk\t/dev/sdb\t50000000000\t512\tgpt");
+  g_assert_cmpstr (text, ==, "Reading /dev/sdb…");
+  g_free (text);
+  text = md_reading_text ("reading\t/dev/sdb\tdisk");
+  g_assert_cmpstr (text, ==, "Reading /dev/sdb…");
+  g_free (text);
+  g_assert_null (md_reading_text ("part\t/dev/sdb3\t/dev/sdb\t3"));
+  g_assert_null (md_reading_text ("a line of something else"));
+
   text = md_disk_view_about_disk (disk);
   g_assert_true (g_str_has_prefix (text, "Zefiro SSD 50  —  50 GB"));
   g_assert_nonnull (strstr (text, "Device: /dev/sdb"));

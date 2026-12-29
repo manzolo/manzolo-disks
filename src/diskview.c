@@ -21,6 +21,7 @@ typedef struct {
   gchar        *note;
   gint64        piece;         /* where the chosen piece begins, or -1 */
   gchar        *copied_partition;
+  gdouble       scale;         /* its size against the largest disk shown, 0: not told */
 } View;
 
 static const struct { const gchar *type; const gchar *colour; } colours[] = {
@@ -108,6 +109,7 @@ lay_out (View *view, gdouble width)
 /* The corners of everything drawn here: rectangles, their corners just
  * taken off. */
 #define RADIUS 3.0
+#define GAUGE_WIDTH 120.0
 
 static void
 rounded (cairo_t *cr, gdouble x, gdouble y, gdouble w, gdouble h, gdouble r)
@@ -263,8 +265,21 @@ draw (GtkWidget *widget, cairo_t *cr, gpointer user_data)
   text = g_strdup_printf ("%s  —  %s", md_disk_title (disk), size);
   text_at (widget, cr, text, PAD + 4, 11, right - PAD - 10, &fg, TRUE, 1.08);
   g_free (text);
+  if (view->scale > 0)
+    {
+      /* how large it is beside the largest one: the bars are all as long */
+      gdouble gx = width - PAD - 6 - GAUGE_WIDTH, gy = 38.5;
+
+      rounded (cr, gx, gy, GAUGE_WIDTH, 5, 2.5);
+      cairo_set_source_rgba (cr, fg.red, fg.green, fg.blue, 0.14);
+      cairo_fill (cr);
+      rounded (cr, gx, gy, MAX (5.0, GAUGE_WIDTH * MIN (view->scale, 1.0)), 5, 2.5);
+      cairo_set_source_rgba (cr, fg.red, fg.green, fg.blue, 0.55);
+      cairo_fill (cr);
+    }
   text = description (disk);
-  text_at (widget, cr, text, PAD + 4, 32, width - 2 * PAD - 8, &dim, FALSE, 0.86);
+  text_at (widget, cr, text, PAD + 4, 32,
+           width - 2 * PAD - 8 - (view->scale > 0 ? GAUGE_WIDTH + 12 : 0), &dim, FALSE, 0.86);
   g_free (text);
   g_free (size);
 
@@ -488,7 +503,7 @@ md_disk_view_about_disk (const MdDisk *disk)
   line (text, _("In use"), value);
   g_free (value);
   if (disk->system)
-    g_string_append_printf (text, "\n%s", _("The running system is on this disk: it is never written."));
+    g_string_append_printf (text, "\n\n%s", _("The running system is on this disk: it is never written."));
   return g_string_free (text, FALSE);
 }
 
@@ -548,27 +563,112 @@ static gboolean
 tooltip (GtkWidget *widget, gint x, gint y, gboolean keyboard,
          GtkTooltip *tip, gpointer user_data)
 {
-  View              *view = view_of (widget);
-  const MdSegment   *segment = md_disk_view_segment_at (widget, x, y);
-  gchar             *text;
+  View            *view = view_of (widget);
+  const MdSegment *segment = md_disk_view_segment_at (widget, x, y);
+  GString         *text = g_string_new (NULL);
+  gchar           *size;
 
+  /* the main things; the rest is in "Information" (a double click) */
   if (segment == NULL)
-    /* the name and the words above the bar: the disk itself */
-    text = md_disk_view_about_disk (view->disk);
+    {
+      const MdDisk *disk = view->disk;
+
+      size = md_size_text (disk->size);
+      g_string_append_printf (text, "%s  —  %s\n%s", md_disk_title (disk), size, disk->name);
+      g_free (size);
+      if (disk->serial != NULL)
+        g_string_append_printf (text, "  ·  %s", disk->serial);
+      if (view->scale > 0 && view->scale < 0.995)
+        g_string_append_printf (text, _("\n%d%% of the largest disk here"),
+                                MAX (1, (gint) round (view->scale * 100)));
+    }
   else if (segment->partition == NULL)
     {
-      gchar *size = md_size_text (segment->size), *begins = offset_text (segment->start);
+      gchar *begins = offset_text (segment->start);
 
-      text = g_strdup_printf (_("Free space: %s, from %s. A partition that was copied can be pasted here."),
+      size = md_size_text (segment->size);
+      g_string_append_printf (text, _("Free space: %s, from %s. A partition that was copied can be pasted here."),
                               size, begins);
       g_free (begins);
       g_free (size);
     }
   else
-    text = md_disk_view_about_partition (view->disk, segment->partition);
-  gtk_tooltip_set_text (tip, text);
-  g_free (text);
+    {
+      const MdPartition *p = segment->partition;
+      const gchar       *about = NULL;
+
+      md_partition_role (p, &about);
+      size = md_size_text (p->size);
+      g_string_append_printf (text, "%s  —  %s", p->name, what (p, FALSE));
+      if (p->label != NULL)
+        g_string_append_printf (text, "  “%s”", p->label);
+      g_string_append_printf (text, "\n%s", size);
+      g_free (size);
+      if (p->used >= 0 && p->size > 0)
+        {
+          size = md_size_text ((guint64) p->used);
+          g_string_append_printf (text, _(", %s in use (%d%%)"), size,
+                                  (gint) round (100.0 * p->used / p->size));
+          g_free (size);
+        }
+      if (p->mount != NULL)
+        g_string_append_printf (text, _("\nmounted on %s"), p->mount);
+      if (about != NULL && p->type == NULL)
+        g_string_append_printf (text, "\n%s", _(about));
+    }
+  if (segment == NULL || segment->partition != NULL)
+    g_string_append_printf (text, "\n%s", _("Double click: everything about it."));
+  gtk_tooltip_set_text (tip, text->str);
+  g_string_free (text, TRUE);
   return TRUE;
+}
+
+/* A partition as a bar of its own: how much of it is in use. */
+static gboolean
+draw_usage (GtkWidget *widget, cairo_t *cr, gpointer user_data)
+{
+  const MdPartition *p = user_data;
+  gint     width = gtk_widget_get_allocated_width (widget);
+  gint     height = gtk_widget_get_allocated_height (widget);
+  gdouble  part = p->used >= 0 && p->size > 0 ? MIN (1.0, (gdouble) p->used / (gdouble) p->size) : -1;
+  GdkRGBA  colour;
+
+  md_type_colour (p->type, &colour);
+  rounded (cr, 0.5, 0.5, width - 1, height - 1, RADIUS);
+  cairo_set_source_rgba (cr, colour.red, colour.green, colour.blue, part < 0 ? 0.85 : 0.38);
+  cairo_fill (cr);
+  if (part >= 0)
+    {
+      cairo_save (cr);
+      rounded (cr, 0.5, 0.5, width - 1, height - 1, RADIUS);
+      cairo_clip (cr);
+      cairo_rectangle (cr, 0, 0, MAX (3.0, width * part), height);
+      gdk_cairo_set_source_rgba (cr, &colour);
+      cairo_fill (cr);
+      cairo_restore (cr);
+    }
+  return FALSE;
+}
+
+GtkWidget *
+md_partition_bar_new (const MdPartition *partition)
+{
+  GtkWidget *bar = gtk_drawing_area_new ();
+
+  gtk_widget_set_size_request (bar, 420, 26);
+  g_signal_connect (bar, "draw", G_CALLBACK (draw_usage), (gpointer) partition);
+  return bar;
+}
+
+void
+md_disk_view_set_scale (GtkWidget *widget, gdouble scale)
+{
+  View *view = view_of (widget);
+
+  if (view->scale == scale)
+    return;
+  view->scale = scale;
+  gtk_widget_queue_draw (widget);
 }
 
 GtkWidget *

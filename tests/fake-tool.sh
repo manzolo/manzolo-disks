@@ -29,11 +29,14 @@ list() {
   p disk /dev/sdb $((50 * G)) 512 gpt no 0 0 sata "${FAKE_SWAP:-S3EXAMPLE050}" "Zefiro SSD 50"
   p part /dev/sdb1 /dev/sdb 1 $M $((100 * M)) vfat $((30 * M)) - "EFI System" -
   p part /dev/sdb2 /dev/sdb 2 $((101 * M)) $((16 * M)) - - - "Microsoft reserved" -
+  p reading /dev/sdb3 ntfs
   p part /dev/sdb3 /dev/sdb 3 $((117 * M)) $((30 * G)) ntfs $((22 * G)) - "Microsoft basic data" Dati
   if [ ! -e "${FAKE_STATE:-/nowhere}/gone" ]; then
     p disk /dev/sdc $((20 * G)) 512 dos no 1 0 usb S4EXAMPLE020 "Libeccio Stick 20"
     p part /dev/sdc1 /dev/sdc 1 $M $((8 * G)) exfat $((3 * G)) "$(cat "${FAKE_STATE:-/nowhere}/mounted" 2>/dev/null || echo -)" - FOTO
   fi
+  p reading /dev/sdd disk
+  [ -z "${FAKE_SLOW:-}" ] || sleep "$FAKE_SLOW"
   p disk /dev/sdd $((1000 * G)) 512 - no 0 1 sata S6EXAMPLE1T0 "Maestrale HDD 1000"
 }
 

@@ -114,4 +114,9 @@ MdPlan           *md_plan_parse (const gchar *text);
 const MdPlanPart *md_plan_part (const MdPlan *plan, gint number);
 void              md_plan_free (MdPlan *plan);
 
+/* What to tell who waits for the list, from a line of it as it comes: the
+ * disk, or the partition, that the tool is looking at. NULL for a line that
+ * tells nothing of it. Free with g_free. */
+gchar *md_reading_text (const gchar *line);
+
 #endif

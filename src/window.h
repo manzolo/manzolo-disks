@@ -26,4 +26,8 @@ const gchar *md_window_selected (GtkWidget *window);
  * becomes of the window. */
 void       md_window_start (GtkWidget *window, MdJob *job);
 
+/* What the page shown while the disks are read says now: which disk or
+ * partition the tool told last (the tests). */
+const gchar *md_window_reading (GtkWidget *window);
+
 #endif

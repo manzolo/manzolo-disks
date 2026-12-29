@@ -468,3 +468,21 @@ md_plan_free (MdPlan *plan)
   g_array_unref (plan->parts);
   g_free (plan);
 }
+
+gchar *
+md_reading_text (const gchar *line)
+{
+  gchar **fields;
+  gchar  *text = NULL;
+
+  if (!g_str_has_prefix (line, "disk\t") && !g_str_has_prefix (line, "reading\t"))
+    return NULL;
+  fields = g_strsplit (line, "\t", -1);
+  if (g_strv_length (fields) >= 3 && strcmp (fields[0], "reading") == 0 &&
+      strcmp (fields[2], "-") != 0 && strcmp (fields[2], "disk") != 0)
+    text = g_strdup_printf (_("Reading %s (%s)…"), fields[1], fields[2]);
+  else if (g_strv_length (fields) >= 2 && *fields[1] != '\0')
+    text = g_strdup_printf (_("Reading %s…"), fields[1]);
+  g_strfreev (fields);
+  return text;
+}

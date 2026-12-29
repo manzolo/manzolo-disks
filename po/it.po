@@ -713,3 +713,42 @@ msgstr "Una partizione Ceph."
 
 msgid "A ChromeOS kernel: no filesystem."
 msgstr "Un kernel di ChromeOS: nessun filesystem."
+
+msgid "Reading %s (%s)…"
+msgstr "Lettura di %s (%s)…"
+
+msgid "Reading %s…"
+msgstr "Lettura di %s…"
+
+msgid "\n%d%% of the largest disk here"
+msgstr "\n%d%% del disco più grande fra questi"
+
+msgid ", %s in use (%d%%)"
+msgstr ", %s in uso (%d%%)"
+
+msgid "\nmounted on %s"
+msgstr "\nmontata su %s"
+
+msgid "Double click: everything about it."
+msgstr "Doppio clic: tutte le informazioni."
+
+msgid "Information on the partition"
+msgstr "Informazioni sulla partizione"
+
+msgid "Information on the disk"
+msgstr "Informazioni sul disco"
+
+msgid "Information on this partition"
+msgstr "Informazioni su questa partizione"
+
+msgid "Information on this disk"
+msgstr "Informazioni su questo disco"
+
+msgid "Information"
+msgstr "Informazioni"
+
+msgid "%s in use  ·  %s free"
+msgstr "%s in uso  ·  %s liberi"
+
+msgid "How much of it is in use is not known."
+msgstr "Quanto è in uso non si sa."

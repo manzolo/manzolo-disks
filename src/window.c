@@ -17,6 +17,11 @@ typedef struct {
   GtkWidget *status;        /* the line at the bottom */
   GtkWidget *stack;         /* "disks", "reading", "nothing" */
   GtkWidget *nothing_label;
+  GtkWidget *reading_label;   /* which disk, which partition is being read */
+  GtkWidget *information;     /* the window of "Information", while it is open */
+  GtkWidget *more_label;      /* the same, under the disks that came already */
+  GString   *coming;          /* the list as it comes, the first time */
+  gsize      shown;           /* how much of it is in the list already */
   GtkWidget *header;        /* the bar at the top */
   GtkWidget *forget;        /* its button that calls a copy off */
   GtkWidget *eject;         /* the button for a disk that can be unplugged, shown when one is chosen */
@@ -210,9 +215,12 @@ partition_text (const MdPartition *p)
 static void
 each_view (Window *w, GFunc function, gpointer data)
 {
-  GList *children = gtk_container_get_children (GTK_CONTAINER (w->list));
+  GList *children = gtk_container_get_children (GTK_CONTAINER (w->list)), *l;
 
-  g_list_foreach (children, function, data);
+  /* the row that says that more disks are coming is not one of them */
+  for (l = children; l != NULL; l = l->next)
+    if (g_object_get_data (G_OBJECT (l->data), "md-view") != NULL)
+      function (l->data, data);
   g_list_free (children);
 }
 
@@ -328,6 +336,7 @@ update_actions (Window *w)
     { "copy", disk != NULL }, { "copy-disk", disk != NULL },
     { "paste", disk != NULL && copied },
     { "to-image", disk != NULL }, { "from-image", disk != NULL },
+    { "information", disk != NULL }, { "information-disk", disk != NULL },
     { "eject", disk != NULL && can_be_unplugged (disk) },
     { "forget", copied }, { "part-to-image", p != NULL },
     { "new-partition", disk != NULL && (!has_piece || p == NULL) },
@@ -450,6 +459,157 @@ close_view_menu (Window *w)
   gtk_widget_destroy (menu);
 }
 
+/* "Information": everything that is known of a disk, or of one of its
+ * partitions, in a window of its own. The text of the view, a line a thing,
+ * laid out: a picture, the facts in two columns, the words at the bottom. */
+static void
+show_information (Window *w, const MdDisk *disk, const MdPartition *p)
+{
+  gchar      *text = p != NULL ? md_disk_view_about_partition (disk, p) : md_disk_view_about_disk (disk);
+  gchar     **lines = g_strsplit (text, "\n", -1);
+  gchar     **head = g_strsplit (lines[0], "  —  ", 2);
+  GtkWidget  *dialog = gtk_dialog_new_with_buttons (p != NULL ? _("Information on the partition")
+                                                              : _("Information on the disk"),
+                                                    GTK_WINDOW (w->window),
+                                                    GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT |
+                                                    GTK_DIALOG_USE_HEADER_BAR, NULL, NULL);
+  GtkWidget  *box = gtk_dialog_get_content_area (GTK_DIALOG (dialog));
+  GtkWidget  *top = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 14);
+  GtkWidget  *names = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
+  GtkWidget  *icon, *title, *under, *grid = gtk_grid_new (), *picture, *frame;
+  gchar      *markup;
+  gint        row = 0;
+  guint       i;
+
+  gtk_widget_set_name (dialog, "md-information");
+  gtk_container_set_border_width (GTK_CONTAINER (box), 18);
+  gtk_box_set_spacing (GTK_BOX (box), 14);
+
+  icon = gtk_image_new_from_icon_name (p != NULL ? "drive-harddisk-symbolic"
+                                       : can_be_unplugged (disk) ? "drive-removable-media"
+                                       : disk->rotates ? "drive-harddisk" : "drive-harddisk-solidstate",
+                                       GTK_ICON_SIZE_DIALOG);
+  gtk_image_set_pixel_size (GTK_IMAGE (icon), 48);
+  title = gtk_label_new (NULL);
+  markup = g_markup_printf_escaped ("<span size=\"x-large\" weight=\"bold\">%s</span>", head[0]);
+  gtk_label_set_markup (GTK_LABEL (title), markup);
+  g_free (markup);
+  gtk_label_set_xalign (GTK_LABEL (title), 0);
+  under = gtk_label_new (head[1] != NULL ? head[1] : "");
+  gtk_label_set_xalign (GTK_LABEL (under), 0);
+  gtk_style_context_add_class (gtk_widget_get_style_context (under), "dim-label");
+  gtk_box_pack_start (GTK_BOX (names), title, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (names), under, FALSE, FALSE, 0);
+  gtk_widget_set_valign (names, GTK_ALIGN_CENTER);
+  gtk_box_pack_start (GTK_BOX (top), icon, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (top), names, TRUE, TRUE, 0);
+  gtk_box_pack_start (GTK_BOX (box), top, FALSE, FALSE, 0);
+
+  /* the picture: the disk as it is drawn in the list, a partition as a bar
+   * filled for what is in use */
+  picture = p != NULL ? md_partition_bar_new (p) : md_disk_view_new (disk);
+  if (p == NULL)
+    gtk_widget_set_has_tooltip (picture, FALSE);
+  gtk_box_pack_start (GTK_BOX (box), picture, FALSE, FALSE, 0);
+  if (p != NULL)
+    {
+      /* under the bar, what it shows */
+      GtkWidget *caption;
+      gchar     *words;
+
+      if (p->used >= 0 && p->size > 0)
+        {
+          gchar *used = md_size_text ((guint64) p->used);
+          gchar *left = md_size_text (p->size > (guint64) p->used ? p->size - (guint64) p->used : 0);
+
+          words = g_strdup_printf (_("%s in use  ·  %s free"), used, left);
+          g_free (used);
+          g_free (left);
+        }
+      else if (md_partition_role (p, NULL) != NULL && p->type == NULL)
+        words = NULL;   /* the words at the bottom say what it is */
+      else
+        words = g_strdup (_("How much of it is in use is not known."));
+      caption = gtk_label_new (words != NULL ? words : "");
+      g_free (words);
+      gtk_label_set_xalign (GTK_LABEL (caption), 0);
+      gtk_style_context_add_class (gtk_widget_get_style_context (caption), "dim-label");
+      gtk_widget_set_margin_top (caption, -8);
+      if (*gtk_label_get_text (GTK_LABEL (caption)) != '\0')
+        gtk_box_pack_start (GTK_BOX (box), caption, FALSE, FALSE, 0);
+      else
+        gtk_widget_destroy (caption);
+    }
+
+  gtk_grid_set_column_spacing (GTK_GRID (grid), 16);
+  gtk_grid_set_row_spacing (GTK_GRID (grid), 7);
+  for (i = 1; lines[i] != NULL && *lines[i] != '\0'; i++)
+    {
+      gchar     *colon = strstr (lines[i], ": ");
+      GtkWidget *name, *value;
+
+      if (colon == NULL)
+        continue;
+      *colon = '\0';
+      name = gtk_label_new (lines[i]);
+      gtk_label_set_xalign (GTK_LABEL (name), 1);
+      gtk_widget_set_valign (name, GTK_ALIGN_START);
+      gtk_style_context_add_class (gtk_widget_get_style_context (name), "dim-label");
+      value = gtk_label_new (colon + 2);
+      gtk_label_set_xalign (GTK_LABEL (value), 0);
+      gtk_label_set_selectable (GTK_LABEL (value), TRUE);
+      gtk_label_set_line_wrap (GTK_LABEL (value), TRUE);
+      gtk_label_set_max_width_chars (GTK_LABEL (value), 52);
+      gtk_grid_attach (GTK_GRID (grid), name, 0, row, 1, 1);
+      gtk_grid_attach (GTK_GRID (grid), value, 1, row++, 1, 1);
+    }
+  frame = gtk_frame_new (NULL);
+  gtk_container_set_border_width (GTK_CONTAINER (grid), 14);
+  gtk_container_add (GTK_CONTAINER (frame), grid);
+  gtk_box_pack_start (GTK_BOX (box), frame, FALSE, FALSE, 0);
+
+  /* the words: what such a partition is for, what is never done to this disk */
+  for (; lines[i] != NULL; i++)
+    if (*lines[i] != '\0')
+      {
+        GtkWidget *words = gtk_label_new (lines[i]);
+
+        gtk_label_set_xalign (GTK_LABEL (words), 0);
+        gtk_label_set_line_wrap (GTK_LABEL (words), TRUE);
+        gtk_label_set_max_width_chars (GTK_LABEL (words), 70);
+        gtk_box_pack_start (GTK_BOX (box), words, FALSE, FALSE, 0);
+      }
+
+  g_strfreev (head);
+  g_strfreev (lines);
+  g_free (text);
+  g_signal_connect (dialog, "response", G_CALLBACK (gtk_widget_destroy), NULL);
+  if (w->information != NULL)
+    gtk_widget_destroy (w->information);
+  w->information = dialog;
+  g_object_add_weak_pointer (G_OBJECT (dialog), (gpointer *) &w->information);
+  gtk_widget_show_all (dialog);
+  gtk_window_present (GTK_WINDOW (dialog));
+}
+
+/* Information on what is chosen: its piece if it is a partition, else the disk. */
+static void
+on_information (GSimpleAction *action, GVariant *parameter, gpointer data)
+{
+  Window      *w = state_of (data);
+  const MdDisk *disk = disk_named (w, w->selected);
+  MdSegment    piece = { NULL, 0, 0 };
+
+  if (disk == NULL)
+    return;
+  /* "information-disk" is about the disk, whatever piece is chosen */
+  if (strcmp (g_action_get_name (G_ACTION (action)), "information") == 0 &&
+      chosen_piece (w, disk, &piece) && piece.partition != NULL)
+    show_information (w, disk, piece.partition);
+  else
+    show_information (w, disk, NULL);
+}
+
 static gboolean
 view_pressed (GtkWidget *view, GdkEventButton *event, gpointer data)
 {
@@ -460,6 +620,11 @@ view_pressed (GtkWidget *view, GdkEventButton *event, gpointer data)
   w->selected = g_strdup (md_disk_view_get_disk (view)->name);
   w->selected_at = piece != NULL ? (gint64) piece->start : -1;
   update_views (w);
+  if (event->type == GDK_2BUTTON_PRESS && event->button == GDK_BUTTON_PRIMARY)
+    {
+      show_information (w, md_disk_view_get_disk (view), piece != NULL ? piece->partition : NULL);
+      return TRUE;
+    }
   if (event->button == GDK_BUTTON_SECONDARY)
     {
       GMenu     *model = g_menu_new ();
@@ -478,6 +643,7 @@ view_pressed (GtkWidget *view, GdkEventButton *event, gpointer data)
                          piece->partition->mount != NULL ? "win.unmount" : "win.mount");
           g_menu_append (part, _("Change label and name…"), "win.edit-partition");
           g_menu_append (part, _("Delete this partition…"), "win.delete-partition");
+          g_menu_append (part, _("Information on this partition"), "win.information");
         }
       else if (piece != NULL)
         {
@@ -491,6 +657,7 @@ view_pressed (GtkWidget *view, GdkEventButton *event, gpointer data)
       g_menu_append (whole, _("Write an image on this disk…"), "win.from-image");
       if (can_be_unplugged (disk))
         g_menu_append (whole, _("Unmount and disconnect this disk"), "win.eject");
+      g_menu_append (whole, _("Information on this disk"), "win.information-disk");
       if (copied_disk (w) != NULL || copied_partition (w, NULL) != NULL)
         g_menu_append (model, _("Cancel the copy"), "win.forget");
       g_menu_append_section (model, NULL, G_MENU_MODEL (part));
@@ -588,15 +755,32 @@ destroy_child (GtkWidget *widget, gpointer data)
   gtk_widget_destroy (widget);
 }
 
+/* The label is made again with the list: only the one that is there now
+ * takes the pointer away with it. */
+static void
+more_label_gone (GtkWidget *label, gpointer data)
+{
+  Window *w = data;
+
+  if (w->more_label == label)
+    w->more_label = NULL;
+}
+
 static void
 show_disks (Window *w)
 {
   static const GtkTargetEntry target = { "application/x-manzolo-disk",
                                          GTK_TARGET_SAME_APP, 0 };
-  guint i;
+  guint64 largest = 0;
+  guint   i;
 
+  /* "Information" draws a disk of those that are going away */
+  if (w->information != NULL)
+    gtk_widget_destroy (w->information);
   gtk_container_foreach (GTK_CONTAINER (w->list),
                          destroy_child, NULL);
+  for (i = 0; w->disks != NULL && i < w->disks->len; i++)
+    largest = MAX (largest, ((MdDisk *) g_ptr_array_index (w->disks, i))->size);
   for (i = 0; w->disks != NULL && i < w->disks->len; i++)
     {
       GtkWidget *view = md_disk_view_new (g_ptr_array_index (w->disks, i));
@@ -607,6 +791,23 @@ show_disks (Window *w)
       g_signal_connect (view, "drag-data-get", G_CALLBACK (drag_get), w);
       g_signal_connect (view, "drag-data-received", G_CALLBACK (drag_received), w);
       gtk_box_pack_start (GTK_BOX (w->list), view, FALSE, FALSE, 0);
+      if (largest > 0 && w->disks->len > 1)
+        md_disk_view_set_scale (view, (gdouble) ((MdDisk *) g_ptr_array_index (w->disks, i))->size / (gdouble) largest);
+    }
+  if (w->coming != NULL)
+    {
+      /* more are coming */
+      GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 10);
+      GtkWidget *spinner = gtk_spinner_new ();
+
+      gtk_spinner_start (GTK_SPINNER (spinner));
+      w->more_label = gtk_label_new (gtk_label_get_text (GTK_LABEL (w->reading_label)));
+      g_signal_connect (w->more_label, "destroy", G_CALLBACK (more_label_gone), w);
+      gtk_widget_set_halign (row, GTK_ALIGN_CENTER);
+      gtk_widget_set_margin_top (row, 14);
+      gtk_box_pack_start (GTK_BOX (row), spinner, FALSE, FALSE, 0);
+      gtk_box_pack_start (GTK_BOX (row), w->more_label, FALSE, FALSE, 0);
+      gtk_box_pack_start (GTK_BOX (w->list), row, FALSE, FALSE, 0);
     }
   gtk_widget_show_all (w->list);
   {
@@ -631,6 +832,10 @@ listed (gint status, gpointer data)
 {
   Window *w = data;
   MdRun  *run = w->listing;
+
+  if (w->coming != NULL)
+    g_string_free (w->coming, TRUE);
+  w->coming = NULL;
 
   w->listing = NULL;
   /* whatever the reading says, the views are made again */
@@ -680,19 +885,70 @@ listed (gint status, gpointer data)
   md_run_free (run);
 }
 
+/* A line of the list as it comes: the tool says which disk and which
+ * partition it is looking at, and so does who waits. */
+static void
+listing_line (const gchar *line, gpointer data)
+{
+  Window *w = data;
+  gchar  *text = md_reading_text (line);
+
+  /* the first time there is nothing to look at meanwhile: each disk is shown
+   * as soon as the tool has told all of it, which is when the next begins */
+  if (w->coming != NULL)
+    {
+      /* "reading DISK disk" comes before anything is asked of a disk; a tool
+       * of before says only "disk", when it has asked */
+      if ((g_str_has_prefix (line, "disk\t") ||
+           (g_str_has_prefix (line, "reading\t") && g_str_has_suffix (line, "\tdisk"))) &&
+          w->coming->len > 0 && w->coming->len != w->shown)
+        {
+          w->shown = w->coming->len;
+          gtk_container_foreach (GTK_CONTAINER (w->list), destroy_child, NULL);
+          g_clear_pointer (&w->disks, g_ptr_array_unref);
+          w->disks = md_disks_parse (w->coming->str);
+          show_disks (w);
+          gtk_stack_set_visible_child_name (GTK_STACK (w->stack), "disks");
+        }
+      g_string_append (w->coming, line);
+      g_string_append_c (w->coming, '\n');
+    }
+  if (text == NULL)
+    return;
+  gtk_label_set_text (GTK_LABEL (w->reading_label), text);
+  if (w->more_label != NULL)
+    gtk_label_set_text (GTK_LABEL (w->more_label), text);
+  set_status (w, text);
+  g_free (text);
+}
+
+const gchar *
+md_window_reading (GtkWidget *window)
+{
+  return gtk_label_get_text (GTK_LABEL (state_of (window)->reading_label));
+}
+
 void
 md_window_refresh (GtkWidget *window)
 {
-  static const MdRunCallbacks callbacks = { NULL, NULL, NULL, listed };
+  static const MdRunCallbacks callbacks = { listing_line, NULL, NULL, listed };
   Window *w = state_of (window);
   gchar  *arguments[] = { "--list", NULL };
   GError *error = NULL;
 
   if (w->listing != NULL || w->flow != NULL || w->chore != NULL || w->planning != NULL)
     return;
+  if (w->coming != NULL)
+    g_string_free (w->coming, TRUE);
+  w->coming = NULL;
   if (w->disks == NULL)
-    gtk_stack_set_visible_child_name (GTK_STACK (w->stack), "reading");
+    {
+      gtk_stack_set_visible_child_name (GTK_STACK (w->stack), "reading");
+      w->coming = g_string_new (NULL);
+      w->shown = 0;
+    }
   set_status (w, _("Reading the disks…"));
+  gtk_label_set_text (GTK_LABEL (w->reading_label), _("Reading the disks…"));
   w->listing = md_run_start (arguments, &callbacks, w, &error);
   if (w->listing == NULL)
     {
@@ -2984,6 +3240,10 @@ build (Window *w)
     g_menu_append (section, _("Unmount"), "win.unmount");
     g_menu_append_section (menu, NULL, G_MENU_MODEL (section));
     g_object_unref (section);
+    section = g_menu_new ();
+    g_menu_append (section, _("Information"), "win.information");
+    g_menu_append_section (menu, NULL, G_MENU_MODEL (section));
+    g_object_unref (section);
     gtk_header_bar_pack_start (GTK_HEADER_BAR (header),
                                bar_menu ("md-menu-partition", "drive-harddisk-symbolic", _("Partition"),
                                          _("What can be done with the partition, or the free space, that is chosen"),
@@ -3001,6 +3261,10 @@ build (Window *w)
     g_object_unref (section);
     section = g_menu_new ();
     g_menu_append (section, _("Unmount and disconnect"), "win.eject");
+    g_menu_append_section (menu, NULL, G_MENU_MODEL (section));
+    g_object_unref (section);
+    section = g_menu_new ();
+    g_menu_append (section, _("Information"), "win.information-disk");
     g_menu_append_section (menu, NULL, G_MENU_MODEL (section));
     g_object_unref (section);
     gtk_header_bar_pack_start (GTK_HEADER_BAR (header),
@@ -3051,8 +3315,8 @@ build (Window *w)
   gtk_spinner_start (GTK_SPINNER (spinner));
   gtk_widget_set_size_request (spinner, 32, 32);
   gtk_box_pack_start (GTK_BOX (reading), spinner, FALSE, FALSE, 0);
-  gtk_box_pack_start (GTK_BOX (reading), gtk_label_new (_("Reading the disks…")),
-                      FALSE, FALSE, 0);
+  w->reading_label = gtk_label_new (_("Reading the disks…"));
+  gtk_box_pack_start (GTK_BOX (reading), w->reading_label, FALSE, FALSE, 0);
   gtk_stack_add_named (GTK_STACK (w->stack), reading, "reading");
 
   w->nothing_label = gtk_label_new (NULL);
@@ -3196,6 +3460,7 @@ md_window_new (GtkApplication *app)
     { "edit-partition", on_action },
     { "to-image", on_action }, { "from-image", on_action },
     { "convert", on_action }, { "about", on_about },
+    { "information", on_information }, { "information-disk", on_information },
     /* a copy is called off while the disks are read, too */
     { "forget", on_forget }, { "part-to-image", on_action },
   };

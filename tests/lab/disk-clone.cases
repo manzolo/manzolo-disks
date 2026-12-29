@@ -336,6 +336,7 @@ mixed_disk "$MIX" one; before=$(hash "$MIX"); blank "$TWO" "$NVB"; two=$(hash "$
 batch --list
 grep -q "^disk$T$MIX$T$(blockdev --getsize64 "$MIX")${T}512${T}gpt${T}no$T" <<< "$out"; result "the list: a disk, its size, its table" $? "$(grep "^disk$T$MIX" <<< "$out")"
 is "the list: its partitions" "$(grep -c "^part$T$MIX" <<< "$out")" 9
+is "the list: each partition is told before it is looked at" "$(grep -A1 "^reading$T$MIX" <<< "$out" | grep -c "^part$T$MIX")" 9
 p=$(part "$MIX" 2); row=$(grep "^part$T$p$T" <<< "$out")
 is "the list: where a partition begins and how large it is" "$(cut -f5,6 <<< "$row")" "$(( $(cat /sys/class/block/${p#/dev/}/start) * 512 ))$T$(blockdev --getsize64 "$p")"
 is "the list: its filesystem and its label" "$(cut -f7,11 <<< "$row")" "ext4${T}linux"
@@ -802,7 +803,7 @@ is "the plan: it can be done" "$st $(head -n 1 <<< "$plan")" "0 plan${T}fit"
 is "the plan: EFI, reserved, recovery and swap keep their size; windows and home give" "$(for n in 1 2 3 4 5 6; do planned $n 5; done | tr '\n' ' ')" "kept kept shrunk kept shrunk kept "
 is "the plan: what is kept is as large as it was" "$(for n in 1 2 4 6; do [ "$(planned $n 3)" = "$(size_of "$(part "$OUT" $n)")" ] || echo "$n differs"; done)" ""
 for n in 3 5; do
-    u=$(bash "$TOOL" --list | awk -F'\t' -v p="$(part "$OUT" $n)" '$2 == p { print $8 }')
+    u=$(bash "$TOOL" --list | awk -F'\t' -v p="$(part "$OUT" $n)" '$1 == "part" && $2 == p { print $8 }')
     [ "$(planned $n 3)" -gt "$u" ] && [ "$(planned $n 3)" -lt "$(size_of "$(part "$OUT" $n)")" ]; result "the plan: partition $n smaller than it was, larger than what it holds" $? "$(planned $n 3) for $u in use"
 done
 last=$(awk -F'\t' '$1 == "part" { e = $3 + $4; if (e > m) m = e } END { printf "%.0f\n", m }' <<< "$plan")

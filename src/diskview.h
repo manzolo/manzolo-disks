@@ -32,8 +32,16 @@ const MdSegment *md_disk_view_segment_at (GtkWidget *view, gdouble x,
 const MdPartition *md_disk_view_partition_at (GtkWidget *view, gdouble x,
                                               gdouble y);
 
-/* What is known of a disk, and of one of its partitions, a thing a line: what
- * is shown when the mouse stays on them. Free with g_free. */
+/* How large the disk is beside the largest one shown, 0 to 1: a small gauge
+ * says it, since every bar is as long as the others. 0: no gauge. */
+void       md_disk_view_set_scale (GtkWidget *view, gdouble scale);
+/* A partition as a bar of its own, filled for what is in use. The partition
+ * must live as long as the widget. */
+GtkWidget *md_partition_bar_new (const MdPartition *partition);
+
+/* What is known of a disk, and of one of its partitions, a line each, "what: value": first
+ * a line that names it, last, after an empty line, what there is to say of it
+ * in words. It is what "Information" shows. Free with g_free. */
 gchar *md_disk_view_about_disk (const MdDisk *disk);
 gchar *md_disk_view_about_partition (const MdDisk *disk,
                                      const MdPartition *partition);

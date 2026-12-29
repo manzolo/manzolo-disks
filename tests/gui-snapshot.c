@@ -280,6 +280,8 @@ idle (void)
          toplevel_named ("md-edit-partition") == NULL;
 }
 
+static gboolean fails_from_the_start;
+
 static gboolean
 tick (gpointer data)
 {
@@ -293,7 +295,9 @@ tick (gpointer data)
       return G_SOURCE_REMOVE;
     }
 
-  if (g_strcmp0 (g_getenv ("FAKE_FAIL"), "list") == 0)
+  /* the run that begins with a list that fails, not the step that makes it
+   * fail on the way: that one went out here, and its checks were never made */
+  if (fails_from_the_start)
     {
       if (md_window_is_busy (window) || ticks_in_step < 5)
         return G_SOURCE_CONTINUE;
@@ -743,6 +747,10 @@ tick (gpointer data)
       CHECK (enabled ("eject") && !enabled ("mount") && !enabled ("delete-partition"));
       /* a disk that can be unplugged has its button in the bar, and that is what is pressed */
       CHECK (gtk_widget_get_visible (in_bar ("md-eject")));
+      /* while the disks were read, the page said which one: the last, now */
+      if (strstr (md_window_reading (window), "/dev/sdd") == NULL)
+        g_printerr ("the page of the reading says: %s\n", md_window_reading (window));
+      CHECK (strstr (md_window_reading (window), "/dev/sdd") != NULL);
       shot (window, "25-eject-button.png");
       gtk_button_clicked (GTK_BUTTON (in_bar ("md-eject")));
       next ();
@@ -940,7 +948,62 @@ tick (gpointer data)
       CHECK (!md_window_select (window, "/dev/sdb"));
       CHECK (!g_action_get_enabled (g_action_map_lookup_action (G_ACTION_MAP (window), "delete-partition")));
       CHECK (!g_action_get_enabled (g_action_map_lookup_action (G_ACTION_MAP (window), "paste")));
+      /* the disks are read again from nothing, and the last one is slow to
+       * come: those that came are shown meanwhile */
       g_unsetenv ("FAKE_FAIL");
+      g_unsetenv ("FAKE_SWAP");
+      g_setenv ("FAKE_SLOW", "1.5", TRUE);
+      md_window_refresh (window);
+      next ();
+      break;
+    case 80:
+      if (ticks_in_step < 7)
+        break;
+      CHECK (md_window_is_busy (window));
+      CHECK (md_window_select (window, "/dev/sdb"));
+      CHECK (!md_window_select (window, "/dev/sdd"));
+      CHECK (strstr (md_window_reading (window), "/dev/sdd") != NULL);
+      shot (window, "35-disks-as-they-come.png");
+      g_unsetenv ("FAKE_SLOW");
+      next ();
+      break;
+    case 81:    /* "Information" on a partition that has no filesystem */
+      if (!idle () || ticks_in_step < 3)
+        break;
+      CHECK (md_window_select (window, "/dev/sdd"));
+      CHECK (md_window_select_piece (window, "/dev/sdb", "/dev/sdb2"));
+      CHECK (enabled ("information") && enabled ("information-disk"));
+      activate ("information");
+      next ();
+      break;
+    case 82:
+      {
+        GtkWidget *box = ticks_in_step >= 4 ? seen ("md-information") : NULL;
+
+        if (box == NULL)
+          break;
+        shot (box, "36-information-partition.png");
+        gtk_widget_destroy (box);
+        activate ("information-disk");
+        next ();
+      }
+      break;
+    case 83:
+      {
+        GtkWidget *box = ticks_in_step >= 6 ? toplevel_named ("md-information") : NULL;
+
+        if (box == NULL)
+          break;
+        shot (box, "37-information-disk.png");
+        /* the disks are read again: the box drew one of those, and goes */
+        md_window_refresh (window);
+        next ();
+      }
+      break;
+    case 84:
+      if (!idle () || ticks_in_step < 3)
+        break;
+      CHECK (toplevel_named ("md-information") == NULL);
       g_application_quit (G_APPLICATION (app));
       return G_SOURCE_REMOVE;
     }
@@ -963,6 +1026,7 @@ main (int argc, char **argv)
       g_printerr ("usage: MANZOLO_DISKS_HELPER=tests/fake-tool.sh gui-snapshot OUTPUT_DIR [LANGUAGE]\n");
       return 2;
     }
+  fails_from_the_start = g_strcmp0 (g_getenv ("FAKE_FAIL"), "list") == 0;
   out_dir = argv[1];
   if (argc > 2)
     md_language_set (argv[2]);

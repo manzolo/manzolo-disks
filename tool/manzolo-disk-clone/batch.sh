@@ -233,10 +233,14 @@ list_used() {
 # list_disks: "disk" and "part" lines, fields divided by a tab, "-" for what is not known
 #   disk NAME BYTES SECTOR TABLE SYSTEM REMOVABLE ROTATES BUS SERIAL MODEL
 #   part NAME DISK NUMBER START-BYTE BYTES TYPE USED-BYTES MOUNTED-ON KIND-OF-PARTITION LABEL NAME-IN-THE-GPT
+#   reading NAME TYPE: before the "part" line of that partition, while it is looked at; and
+#   "reading DISK disk" before anything is asked of a disk: all that came before it is whole
 list_disks() {
     local name disk size sector table system rm rota tran serial model part number start psize type used mp kind label pname
     while IFS= read -r name; do
         disk=/dev/$name
+        # a disk that sleeps takes its time to answer: who waits knows which one, and that those before are told
+        printf 'reading\t%s\tdisk\n' "$disk"
         size=$(blockdev --getsize64 "$disk" 2>/dev/null) || continue
         sector=$(blockdev --getss "$disk" 2>/dev/null || echo 512)
         table=$(blkid -p -o value -s PTTYPE "$disk" 2>/dev/null || true)
@@ -254,6 +258,8 @@ list_disks() {
             label=$(blkid -p -o value -s LABEL "$part" 2>/dev/null || true)
             kind=$(lsblk -dno PARTTYPENAME "$part" 2>/dev/null | sed 's/^ *//;s/ *$//' || true)
             mp=$(findmnt -rn -o TARGET --source "$part" 2>/dev/null | head -n 1 || true)
+            # what is in use may take seconds to be told: who waits is told where we are
+            printf 'reading\t%s\t%s\n' "$part" "${type:--}"
             used=$(list_used "$part" "$type")
             pname=$(lsblk -dno PARTLABEL "$part" 2>/dev/null | sed 's/^ *//;s/ *$//' || true)
             printf 'part\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$part" "$disk" "$number" "$start" "$psize" "${type:--}" "$used" "${mp:--}" "${kind:--}" "${label:--}" "${pname:--}"
