@@ -1,5 +1,6 @@
 /* model.c - see model.h. */
 #include "model.h"
+#include "i18n.h"
 
 #include <string.h>
 
@@ -277,6 +278,55 @@ md_disk_used (const MdDisk *disk)
     }
   g_array_unref (segments);
   return used;
+}
+
+const gchar *
+md_partition_role (const MdPartition *partition, const gchar **about)
+{
+  static const struct { const gchar *has, *role, *about; } known[] = {
+    { "microsoft reserved", "MSR",
+      N_("Reserved by Windows (MSR): a small space with no filesystem, that Windows keeps beside its partitions. It is empty, and it is as it should be.") },
+    { "bios boot", "BIOS boot",
+      N_("BIOS boot: where GRUB keeps its code on a GPT disk started the old way. It has no filesystem.") },
+    { "efi system", "EFI",
+      N_("EFI system partition: what the computer starts from. It should be FAT: here no filesystem was found.") },
+    { "extended", "extended",
+      N_("Extended partition: the box that holds the logical partitions of an MBR disk. It has no data of its own.") },
+    { "ext'd", "extended",
+      N_("Extended partition: the box that holds the logical partitions of an MBR disk. It has no data of its own.") },
+    { "swap", "swap", N_("Swap: memory on disk for Linux. It holds no files.") },
+    { "lvm", "LVM", N_("A physical volume of LVM: its volumes are disks of their own.") },
+    { "raid", "RAID", N_("A member of a RAID: the array is a disk of its own.") },
+    { "luks", "LUKS", N_("Encrypted (LUKS): what is inside is known only when it is unlocked.") },
+    { "recovery", "recovery", N_("A recovery partition of the maker or of Windows.") },
+    { "prep", "PReP boot", N_("PowerPC PReP boot: a starting partition, with no filesystem.") },
+    { "microsoft storage spaces", "Storage Spaces", N_("A member of Windows Storage Spaces.") },
+    { "microsoft ldm", "LDM", N_("A Windows dynamic disk (LDM): its volumes are not read here.") },
+    { "apple apfs", "APFS", N_("Apple APFS: not read here.") },
+    { "zfs", "ZFS", N_("A member of a ZFS pool.") },
+    { "ceph", "Ceph", N_("A Ceph partition.") },
+    { "chromeos kernel", "ChromeOS kernel", N_("A ChromeOS kernel: no filesystem.") },
+  };
+  gchar       *kind;
+  const gchar *role = NULL;
+  guint        i;
+
+  if (about != NULL)
+    *about = NULL;
+  if (partition == NULL || partition->kind == NULL)
+    return NULL;
+  kind = g_ascii_strdown (partition->kind, -1);
+  /* "Linux extended boot" is a partition with files, not a box of others */
+  if (strstr (kind, "extended boot") == NULL)
+    for (i = 0; i < G_N_ELEMENTS (known) && role == NULL; i++)
+      if (strstr (kind, known[i].has) != NULL)
+        {
+          role = known[i].role;
+          if (about != NULL)
+            *about = known[i].about;
+        }
+  g_free (kind);
+  return role;
 }
 
 gchar *

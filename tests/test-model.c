@@ -1,6 +1,7 @@
 /* test-model.c - the text of "--list" becomes disks, and what follows. */
 #include <string.h>
 
+#include "diskview.h"
 #include "model.h"
 
 #define MB (1024ULL * 1024ULL)
@@ -251,6 +252,74 @@ test_plan (void)
   g_assert_null (md_plan_part (NULL, 1));
 }
 
+/* A partition with no filesystem is told for what its table says it is; one
+ * that should hold files, for what it is: nothing found. And what is shown
+ * when the mouse stays on a disk or on a partition. */
+static void
+test_about (void)
+{
+  static const gchar WINDOWS[] =
+      "disk\t/dev/sdb\t50000000000\t512\tgpt\tno\t0\t0\tusb\tSER2\tZefiro SSD 50\n"
+      "part\t/dev/sdb1\t/dev/sdb\t1\t1048576\t100000000\tvfat\t30000000\t/boot/efi\tEFI System\t-\n"
+      "part\t/dev/sdb2\t/dev/sdb\t2\t105906176\t16777216\t-\t-\t-\tMicrosoft reserved\t-\tMicrosoft reserved partition\n"
+      "part\t/dev/sdb3\t/dev/sdb\t3\t122683392\t30000000000\tntfs\t22000000000\t-\tMicrosoft basic data\tDati\n"
+      "part\t/dev/sdb4\t/dev/sdb\t4\t30122683392\t1048576\t-\t-\t-\tBIOS boot\t-\n"
+      "part\t/dev/sdb5\t/dev/sdb\t5\t30123731968\t1000000000\t-\t-\t-\tLinux filesystem\t-\n"
+      "part\t/dev/sdb6\t/dev/sdb\t6\t31123731968\t1000000000\text4\t5000000\t-\tLinux extended boot\t-\n";
+  GPtrArray   *disks = md_disks_parse (WINDOWS);
+  MdDisk      *disk = g_ptr_array_index (disks, 0);
+  const gchar *about = NULL;
+  gchar       *text;
+
+  g_assert_cmpuint (disk->partitions->len, ==, 6);
+  g_assert_cmpstr (md_partition_role (g_ptr_array_index (disk->partitions, 1), &about), ==, "MSR");
+  g_assert_nonnull (strstr (about, "Reserved by Windows"));
+  g_assert_cmpstr (md_partition_role (g_ptr_array_index (disk->partitions, 3), NULL), ==, "BIOS boot");
+  /* a kind that holds files says nothing of what is in it */
+  g_assert_null (md_partition_role (g_ptr_array_index (disk->partitions, 2), &about));
+  g_assert_null (about);
+  g_assert_null (md_partition_role (g_ptr_array_index (disk->partitions, 4), NULL));
+  /* "extended boot" is not the extended partition of an MBR */
+  g_assert_null (md_partition_role (g_ptr_array_index (disk->partitions, 5), NULL));
+  g_assert_null (md_partition_role (NULL, NULL));
+
+  text = md_disk_view_about_partition (disk, g_ptr_array_index (disk->partitions, 1));
+  g_assert_true (g_str_has_prefix (text, "/dev/sdb2  —  MSR"));
+  g_assert_nonnull (strstr (text, "Kind: Microsoft reserved"));
+  g_assert_nonnull (strstr (text, "Name in the table: Microsoft reserved partition"));
+  g_assert_nonnull (strstr (text, "Exact size: 16777216 bytes"));
+  g_assert_nonnull (strstr (text, "Begins at: 101 MiB"));
+  g_assert_nonnull (strstr (text, "Number: 2"));
+  g_assert_nonnull (strstr (text, "It is empty, and it is as it should be."));
+  g_assert_null (strstr (text, "?"));
+  g_free (text);
+  text = md_disk_view_about_partition (disk, g_ptr_array_index (disk->partitions, 0));
+  g_assert_true (g_str_has_prefix (text, "/dev/sdb1  —  vfat"));
+  g_assert_nonnull (strstr (text, "100 MB, 30 MB in use (30%), 70 MB free"));
+  g_assert_nonnull (strstr (text, "Mounted on: /boot/efi"));
+  /* it has its filesystem: nothing to explain */
+  g_assert_null (strstr (text, "EFI system partition:"));
+  g_free (text);
+  text = md_disk_view_about_partition (disk, g_ptr_array_index (disk->partitions, 4));
+  g_assert_true (g_str_has_prefix (text, "/dev/sdb5  —  no filesystem"));
+  g_assert_nonnull (strstr (text, "No filesystem was found in it"));
+  g_free (text);
+
+  text = md_disk_view_about_disk (disk);
+  g_assert_true (g_str_has_prefix (text, "Zefiro SSD 50  —  50 GB"));
+  g_assert_nonnull (strstr (text, "Device: /dev/sdb"));
+  g_assert_nonnull (strstr (text, "Connection: USB"));
+  g_assert_nonnull (strstr (text, "Partition table: GPT"));
+  g_assert_nonnull (strstr (text, "Exact size: 50000000000 bytes"));
+  g_assert_nonnull (strstr (text, "Sector: 512 bytes"));
+  g_assert_nonnull (strstr (text, "Serial number: SER2"));
+  g_assert_nonnull (strstr (text, "Partitions: 6"));
+  g_assert_nonnull (strstr (text, "Not in a partition: "));
+  g_assert_null (strstr (text, "running system"));
+  g_free (text);
+  g_ptr_array_unref (disks);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -261,5 +330,6 @@ main (int argc, char **argv)
   g_test_add_func ("/model/size", test_size);
   g_test_add_func ("/model/fit", test_fit);
   g_test_add_func ("/model/plan", test_plan);
+  g_test_add_func ("/model/about", test_about);
   return g_test_run ();
 }

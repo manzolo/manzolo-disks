@@ -32,6 +32,12 @@ const MdSegment *md_disk_view_segment_at (GtkWidget *view, gdouble x,
 const MdPartition *md_disk_view_partition_at (GtkWidget *view, gdouble x,
                                               gdouble y);
 
+/* What is known of a disk, and of one of its partitions, a thing a line: what
+ * is shown when the mouse stays on them. Free with g_free. */
+gchar *md_disk_view_about_disk (const MdDisk *disk);
+gchar *md_disk_view_about_partition (const MdDisk *disk,
+                                     const MdPartition *partition);
+
 /* The colour of a kind of filesystem (NULL: nothing known). */
 void         md_type_colour (const gchar *type, GdkRGBA *colour);
 /* The kinds that have a colour of their own, for the legend; NULL ends. */

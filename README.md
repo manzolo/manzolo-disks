@@ -17,6 +17,10 @@ with its menus or without them, where there is no desktop.
 
 Every disk is a bar: its partitions by where they are and how large, each
 filled for what is in use in it, the space of no partition left empty.
+A partition with no filesystem is told for what its table says it is (MSR,
+BIOS boot, extended). The mouse left on a disk or on a partition tells the
+rest: kind, name in the table, exact size, where it begins, what is in use,
+where it is mounted.
 
 - **Copy and paste a disk.** Click on a disk, *Copy*; click on another,
   *Paste*. Before anything is asked, every other disk says what a paste on it
@@ -81,9 +85,9 @@ The packages are in the [releases](https://github.com/manzolo/manzolo-disks/rele
 
 | System | How |
 |---|---|
-| Debian 13, Ubuntu 26.04 and newer | `sudo apt install ./manzolo-disks_3.2.0_amd64.deb ./manzolo-disk-clone_3.2.0_all.deb` |
-| Fedora | `sudo dnf install ./manzolo-disks-3.2.0-1.fc45.x86_64.rpm ./manzolo-disk-clone-3.2.0-1.fc45.noarch.rpm` |
-| Arch, Manjaro, EndeavourOS | `sudo pacman -U manzolo-disks-3.2.0-1-x86_64.pkg.tar.zst manzolo-disk-clone-3.2.0-1-any.pkg.tar.zst` |
+| Debian 13, Ubuntu 26.04 and newer | `sudo apt install ./manzolo-disks_3.3.0_amd64.deb ./manzolo-disk-clone_3.3.0_all.deb` |
+| Fedora | `sudo dnf install ./manzolo-disks-3.3.0-1.fc45.x86_64.rpm ./manzolo-disk-clone-3.3.0-1.fc45.noarch.rpm` |
+| Arch, Manjaro, EndeavourOS | `sudo pacman -U manzolo-disks-3.3.0-1-x86_64.pkg.tar.zst manzolo-disk-clone-3.3.0-1-any.pkg.tar.zst` |
 
 Two packages of the same version: the window asks for the tool of exactly
 its version, so the two cannot be out of step. The tool alone, for the

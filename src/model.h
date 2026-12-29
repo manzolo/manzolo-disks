@@ -62,6 +62,13 @@ guint64 md_disk_end (const MdDisk *disk);
  * partition counts. */
 guint64 md_disk_used (const MdDisk *disk);
 
+/* What a partition is, in a word or two, where no filesystem tells: "MSR",
+ * "BIOS boot", "extended", from the kind its table gives it. NULL when the
+ * kind is one that holds files (or there is none): then nothing is known of
+ * what is in it. `about`, if not NULL, gets a sentence on what such a
+ * partition is for (in English, to be translated), or NULL. */
+const gchar *md_partition_role (const MdPartition *partition, const gchar **about);
+
 /* "250 GB", "512 MB": as written on the box of a disk. Free with g_free. */
 gchar *md_size_text (guint64 bytes);
 /* "Samsung SSD 850", or the name of the device when the model is not known. */

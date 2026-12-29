@@ -105,6 +105,10 @@ lay_out (View *view, gdouble width)
   g_free (w);
 }
 
+/* The corners of everything drawn here: rectangles, their corners just
+ * taken off. */
+#define RADIUS 3.0
+
 static void
 rounded (cairo_t *cr, gdouble x, gdouble y, gdouble w, gdouble h, gdouble r)
 {
@@ -163,7 +167,7 @@ badge (GtkWidget *widget, cairo_t *cr, const gchar *text, gdouble right,
   pango_layout_get_pixel_size (layout, &w, &h);
   gdk_rgba_parse (&back, colour);
   gdk_cairo_set_source_rgba (cr, &back);
-  rounded (cr, right - w - 16, y, w + 16, h + 6, 9);
+  rounded (cr, right - w - 16, y, w + 16, h + 6, RADIUS);
   cairo_fill (cr);
   gdk_cairo_set_source_rgba (cr, &white);
   cairo_move_to (cr, right - w - 8, y + 3);
@@ -197,6 +201,23 @@ description (const MdDisk *disk)
   return g_string_free (text, FALSE);
 }
 
+/* What a partition holds, in a word: its filesystem; where there is none,
+ * what its kind says it is (MSR, BIOS boot, extended); where the kind is one
+ * that should hold files, that no filesystem was found. `brief`: for a
+ * partition drawn thin. */
+static const gchar *
+what (const MdPartition *partition, gboolean brief)
+{
+  const gchar *role;
+
+  if (partition->type != NULL)
+    return partition->type;
+  role = md_partition_role (partition, NULL);
+  if (role != NULL)
+    return role;
+  return brief ? "—" : _("no filesystem");
+}
+
 static gboolean
 draw (GtkWidget *widget, cairo_t *cr, gpointer user_data)
 {
@@ -219,7 +240,7 @@ draw (GtkWidget *widget, cairo_t *cr, gpointer user_data)
     gdk_rgba_parse (&accent, "#5b62c9");
 
   /* The card, with a border that says which one is chosen. */
-  rounded (cr, 4.5, 4.5, width - 9, height - 9, 10);
+  rounded (cr, 4.5, 4.5, width - 9, height - 9, RADIUS + 1);
   gdk_cairo_set_source_rgba (cr, &card);
   cairo_fill_preserve (cr);
   if (view->selected)
@@ -260,7 +281,7 @@ draw (GtkWidget *widget, cairo_t *cr, gpointer user_data)
           /* Space of no partition: an empty box with a dashed edge. */
           const double dash[] = { 4, 3 };
 
-          rounded (cr, x + 0.5, BAR_TOP + 0.5, w - 1, BAR_HEIGHT - 1, 6);
+          rounded (cr, x + 0.5, BAR_TOP + 0.5, w - 1, BAR_HEIGHT - 1, RADIUS);
           cairo_set_source_rgba (cr, fg.red, fg.green, fg.blue, 0.05);
           cairo_fill_preserve (cr);
           cairo_set_dash (cr, dash, 2, 0);
@@ -283,7 +304,7 @@ draw (GtkWidget *widget, cairo_t *cr, gpointer user_data)
 
       md_type_colour (s->partition->type, &colour);
       /* The whole partition pale, what is in use in it full. */
-      rounded (cr, x, BAR_TOP, w, BAR_HEIGHT, 6);
+      rounded (cr, x, BAR_TOP, w, BAR_HEIGHT, RADIUS);
       cairo_set_source_rgba (cr, colour.red, colour.green, colour.blue, 0.38);
       cairo_fill (cr);
       if (s->partition->used != 0 && s->size > 0)
@@ -292,7 +313,7 @@ draw (GtkWidget *widget, cairo_t *cr, gpointer user_data)
               ? 1.0 : (gdouble) s->partition->used / (gdouble) s->size;
 
           cairo_save (cr);
-          rounded (cr, x, BAR_TOP, w, BAR_HEIGHT, 6);
+          rounded (cr, x, BAR_TOP, w, BAR_HEIGHT, RADIUS);
           cairo_clip (cr);
           cairo_rectangle (cr, x, BAR_TOP, MAX (3.0, w * part), BAR_HEIGHT);
           gdk_cairo_set_source_rgba (cr, &colour);
@@ -321,12 +342,9 @@ draw (GtkWidget *widget, cairo_t *cr, gpointer user_data)
           text_at (widget, cr, text, x + 7, BAR_TOP + 4, w - 12, &white, TRUE, 0.86);
           g_free (text);
           if (w < 84)
-            text = g_strdup (s->partition->type != NULL ? s->partition->type : "?");
+            text = g_strdup (what (s->partition, TRUE));
           else
-            text = g_strdup_printf ("%s · %s",
-                                    s->partition->type != NULL ? s->partition->type
-                                                               : _("unknown"),
-                                    part_size);
+            text = g_strdup_printf ("%s · %s", what (s->partition, FALSE), part_size);
           text_at (widget, cr, text, x + 8, BAR_TOP + 23, w - 12,
                    &(GdkRGBA) { 0, 0, 0, 0.35 }, FALSE, 0.8);
           text_at (widget, cr, text, x + 7, BAR_TOP + 22, w - 12, &white, FALSE, 0.8);
@@ -348,7 +366,7 @@ draw (GtkWidget *widget, cairo_t *cr, gpointer user_data)
         {
           const double dash[] = { 6, 4 };
 
-          rounded (cr, x + 2.5, BAR_TOP + 2.5, w - 5, BAR_HEIGHT - 5, 4);
+          rounded (cr, x + 2.5, BAR_TOP + 2.5, w - 5, BAR_HEIGHT - 5, RADIUS - 1);
           cairo_set_dash (cr, dash, 2, 0);
           gdk_cairo_set_source_rgba (cr, &white);
           cairo_set_line_width (cr, 2);
@@ -357,7 +375,7 @@ draw (GtkWidget *widget, cairo_t *cr, gpointer user_data)
         }
       if (view->piece >= 0 && (guint64) view->piece == s->start)
         {
-          rounded (cr, x - 1.5, BAR_TOP - 3.5, w + 3, BAR_HEIGHT + 7, 8);
+          rounded (cr, x - 1.5, BAR_TOP - 3.5, w + 3, BAR_HEIGHT + 7, RADIUS + 1);
           gdk_cairo_set_source_rgba (cr, &accent);
           cairo_set_line_width (cr, 2.5);
           cairo_stroke (cr);
@@ -403,52 +421,153 @@ md_disk_view_partition_at (GtkWidget *widget, gdouble x, gdouble y)
   return segment != NULL ? segment->partition : NULL;
 }
 
+/* A line of a tooltip: "what: value". */
+static void
+line (GString *text, const gchar *name, const gchar *value)
+{
+  if (value != NULL && *value != '\0')
+    g_string_append_printf (text, "\n%s: %s", name, value);
+}
+
+/* Where a partition begins, as a person says it: "1 MiB", "20.5 GiB". */
+static gchar *
+offset_text (guint64 bytes)
+{
+  if (bytes >= ((guint64) 1 << 30))
+    return g_strdup_printf ("%.4g GiB", (gdouble) bytes / (gdouble) ((guint64) 1 << 30));
+  return g_strdup_printf ("%.4g MiB", (gdouble) bytes / (gdouble) (1 << 20));
+}
+
+gchar *
+md_disk_view_about_disk (const MdDisk *disk)
+{
+  GString *text = g_string_new (NULL);
+  gchar   *size = md_size_text (disk->size), *value;
+  guint64  parts = 0;
+  guint    i;
+
+  g_string_append_printf (text, "%s  —  %s", md_disk_title (disk), size);
+  g_free (size);
+  line (text, _("Device"), disk->name);
+  value = disk->bus != NULL ? g_ascii_strup (disk->bus, -1) : NULL;
+  line (text, _("Connection"), value);
+  g_free (value);
+  line (text, _("Kind"), disk->removable ? _("removable")
+                                           : disk->rotates ? _("hard disk") : _("SSD"));
+  line (text, _("Partition table"),
+        disk->table == NULL ? _("none")
+        : strcmp (disk->table, "dos") == 0 ? "MBR (dos)" : "GPT");
+  value = g_strdup_printf ("%" G_GUINT64_FORMAT " bytes", disk->size);
+  line (text, _("Exact size"), value);
+  g_free (value);
+  if (disk->sector > 0)
+    {
+      value = g_strdup_printf ("%u bytes", disk->sector);
+      line (text, _("Sector"), value);
+      g_free (value);
+    }
+  line (text, _("Serial number"), disk->serial);
+  value = g_strdup_printf ("%u", disk->partitions->len);
+  line (text, _("Partitions"), value);
+  g_free (value);
+  for (i = 0; i < disk->partitions->len; i++)
+    {
+      const MdPartition *p = g_ptr_array_index (disk->partitions, i);
+
+      /* in an MBR the logical ones are inside the extended one, which counts */
+      if (disk->table == NULL || strcmp (disk->table, "dos") != 0 || p->number <= 4)
+        parts += p->size;
+    }
+  if (disk->size > parts)
+    {
+      value = md_size_text (disk->size - parts);
+      line (text, _("Not in a partition"), value);
+      g_free (value);
+    }
+  value = md_size_text (md_disk_used (disk));
+  line (text, _("In use"), value);
+  g_free (value);
+  if (disk->system)
+    g_string_append_printf (text, "\n%s", _("The running system is on this disk: it is never written."));
+  return g_string_free (text, FALSE);
+}
+
+gchar *
+md_disk_view_about_partition (const MdDisk *disk, const MdPartition *p)
+{
+  GString     *text = g_string_new (p->name);
+  const gchar *about = NULL;
+  gchar       *value;
+
+  md_partition_role (p, &about);
+  g_string_append_printf (text, "  —  %s", what (p, FALSE));
+  if (p->label != NULL)
+    g_string_append_printf (text, "  “%s”", p->label);
+  line (text, _("Kind"), p->kind);
+  line (text, _("Name in the table"), p->part_name);
+  value = md_size_text (p->size);
+  if (p->used >= 0)
+    {
+      gchar *used = md_size_text ((guint64) p->used);
+      gchar *left = md_size_text (p->size > (guint64) p->used ? p->size - (guint64) p->used : 0);
+      gchar *all = g_strdup_printf (_("%s, %s in use (%d%%), %s free"), value, used,
+                                    p->size > 0 ? (gint) round (100.0 * p->used / p->size) : 0,
+                                    left);
+
+      line (text, _("Size"), all);
+      g_free (all);
+      g_free (left);
+      g_free (used);
+    }
+  else
+    line (text, _("Size"), value);
+  g_free (value);
+  value = g_strdup_printf ("%" G_GUINT64_FORMAT " bytes", p->size);
+  line (text, _("Exact size"), value);
+  g_free (value);
+  value = offset_text (p->start);
+  line (text, _("Begins at"), value);
+  g_free (value);
+  if (p->number > 0)
+    {
+      value = disk != NULL && disk->table != NULL && strcmp (disk->table, "dos") == 0 && p->number > 4
+          ? g_strdup_printf (_("%d (logical)"), p->number) : g_strdup_printf ("%d", p->number);
+      line (text, _("Number"), value);
+      g_free (value);
+    }
+  line (text, _("Mounted on"), p->mount);
+  if (about != NULL && p->type == NULL)
+    g_string_append_printf (text, "\n\n%s", _(about));
+  else if (p->type == NULL)
+    g_string_append_printf (text, "\n\n%s",
+                            _("No filesystem was found in it: empty, never formatted, or of a kind that is not known here."));
+  return g_string_free (text, FALSE);
+}
+
 static gboolean
 tooltip (GtkWidget *widget, gint x, gint y, gboolean keyboard,
          GtkTooltip *tip, gpointer user_data)
 {
+  View              *view = view_of (widget);
   const MdSegment   *segment = md_disk_view_segment_at (widget, x, y);
-  const MdPartition *p = segment != NULL ? segment->partition : NULL;
-  GString           *text;
-  gchar             *size;
+  gchar             *text;
 
   if (segment == NULL)
-    return FALSE;
-  if (p == NULL)
+    /* the name and the words above the bar: the disk itself */
+    text = md_disk_view_about_disk (view->disk);
+  else if (segment->partition == NULL)
     {
-      gchar *line;
+      gchar *size = md_size_text (segment->size), *begins = offset_text (segment->start);
 
-      size = md_size_text (segment->size);
-      line = g_strdup_printf (_("Free space: %s. A partition that was copied can be pasted here."), size);
-      gtk_tooltip_set_text (tip, line);
-      g_free (line);
+      text = g_strdup_printf (_("Free space: %s, from %s. A partition that was copied can be pasted here."),
+                              size, begins);
+      g_free (begins);
       g_free (size);
-      return TRUE;
     }
-  size = md_size_text (p->size);
-  text = g_string_new (p->name);
-  g_string_append_printf (text, "  —  %s", p->type != NULL ? p->type : _("unknown"));
-  if (p->label != NULL)
-    g_string_append_printf (text, "  “%s”", p->label);
-  if (p->kind != NULL)
-    g_string_append_printf (text, "\n%s", p->kind);
-  g_string_append_printf (text, "\n%s", size);
-  if (p->used >= 0)
-    {
-      gchar *used = md_size_text ((guint64) p->used);
-
-      g_string_append_printf (text, _(", %s in use (%d%%)"), used,
-                              p->size > 0 ? (gint) round (100.0 * p->used / p->size) : 0);
-      g_free (used);
-    }
-  if (p->mount != NULL)
-    {
-      g_string_append_c (text, '\n');
-      g_string_append_printf (text, _("mounted on %s"), p->mount);
-    }
-  gtk_tooltip_set_text (tip, text->str);
-  g_string_free (text, TRUE);
-  g_free (size);
+  else
+    text = md_disk_view_about_partition (view->disk, segment->partition);
+  gtk_tooltip_set_text (tip, text);
+  g_free (text);
   return TRUE;
 }
 

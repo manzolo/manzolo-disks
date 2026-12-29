@@ -36,12 +36,6 @@ msgstr "sconosciuto"
 msgid "Nothing on this disk"
 msgstr "Su questo disco non c'è niente"
 
-msgid ", %s in use (%d%%)"
-msgstr ", %s occupati (%d%%)"
-
-msgid "mounted on %s"
-msgstr "montata su %s"
-
 msgid "The running system is on this disk: it cannot be written."
 msgstr "Su questo disco c'è il sistema in uso: non si può scrivere."
 
@@ -266,9 +260,6 @@ msgstr "Incolla"
 
 msgid "About"
 msgstr "Informazioni"
-
-msgid "Free space: %s. A partition that was copied can be pasted here."
-msgstr "Spazio libero: %s. Qui si può incollare una partizione copiata."
 
 msgid "In use: %s is mounted on %s. Unmount it to paste here."
 msgstr "In uso: %s è montata su %s. Smontala per incollare qui."
@@ -611,3 +602,114 @@ msgstr "%s è in uso, e adesso non si può smontare.\n\nUn programma ha aperto u
 
 msgid "Made smaller, it needs %s at least: %s are in use, and its filesystem needs room to work in."
 msgstr "Rimpicciolita le servono almeno %s: sono in uso %s, e al filesystem serve spazio per lavorare."
+
+msgid "no filesystem"
+msgstr "senza filesystem"
+
+msgid "Device"
+msgstr "Dispositivo"
+
+msgid "Connection"
+msgstr "Collegamento"
+
+msgid "Kind"
+msgstr "Tipo"
+
+msgid "Partition table"
+msgstr "Tabella delle partizioni"
+
+msgid "none"
+msgstr "nessuna"
+
+msgid "Exact size"
+msgstr "Dimensione esatta"
+
+msgid "Sector"
+msgstr "Settore"
+
+msgid "Serial number"
+msgstr "Numero di serie"
+
+msgid "Partitions"
+msgstr "Partizioni"
+
+msgid "Not in a partition"
+msgstr "Fuori dalle partizioni"
+
+msgid "In use"
+msgstr "In uso"
+
+msgid "The running system is on this disk: it is never written."
+msgstr "Su questo disco c'è il sistema in uso: non viene mai scritto."
+
+msgid "Name in the table"
+msgstr "Nome nella tabella"
+
+msgid "%s, %s in use (%d%%), %s free"
+msgstr "%s, %s in uso (%d%%), %s liberi"
+
+msgid "Begins at"
+msgstr "Inizia a"
+
+msgid "%d (logical)"
+msgstr "%d (logica)"
+
+msgid "Number"
+msgstr "Numero"
+
+msgid "Mounted on"
+msgstr "Montata su"
+
+msgid "No filesystem was found in it: empty, never formatted, or of a kind that is not known here."
+msgstr "Dentro non è stato trovato nessun filesystem: è vuota, mai formattata, o di un tipo che qui non si conosce."
+
+msgid "Free space: %s, from %s. A partition that was copied can be pasted here."
+msgstr "Spazio libero: %s, da %s. Qui si può incollare una partizione copiata."
+
+msgid "Reserved by Windows (MSR): a small space with no filesystem, that Windows keeps beside its partitions. It is empty, and it is as it should be."
+msgstr "Riservata a Windows (MSR): un piccolo spazio senza filesystem che Windows tiene accanto alle sue partizioni. È vuota, ed è giusto così."
+
+msgid "BIOS boot: where GRUB keeps its code on a GPT disk started the old way. It has no filesystem."
+msgstr "BIOS boot: dove GRUB tiene il suo codice su un disco GPT avviato alla vecchia maniera. Non ha filesystem."
+
+msgid "EFI system partition: what the computer starts from. It should be FAT: here no filesystem was found."
+msgstr "Partizione di sistema EFI: quella da cui parte il computer. Dovrebbe essere FAT: qui non è stato trovato nessun filesystem."
+
+msgid "Extended partition: the box that holds the logical partitions of an MBR disk. It has no data of its own."
+msgstr "Partizione estesa: il contenitore delle partizioni logiche di un disco MBR. Non ha dati suoi."
+
+msgid "Swap: memory on disk for Linux. It holds no files."
+msgstr "Swap: memoria su disco per Linux. Non contiene file."
+
+msgid "A physical volume of LVM: its volumes are disks of their own."
+msgstr "Un volume fisico di LVM: i suoi volumi sono dischi a sé."
+
+msgid "A member of a RAID: the array is a disk of its own."
+msgstr "Un membro di un RAID: l'insieme è un disco a sé."
+
+msgid "Encrypted (LUKS): what is inside is known only when it is unlocked."
+msgstr "Cifrata (LUKS): quello che c'è dentro si conosce solo quando è sbloccata."
+
+msgid "A recovery partition of the maker or of Windows."
+msgstr "Una partizione di ripristino del costruttore o di Windows."
+
+msgid "PowerPC PReP boot: a starting partition, with no filesystem."
+msgstr "PowerPC PReP boot: una partizione di avvio, senza filesystem."
+
+msgid "A member of Windows Storage Spaces."
+msgstr "Un membro degli Spazi di archiviazione di Windows."
+
+msgid "A Windows dynamic disk (LDM): its volumes are not read here."
+msgstr "Un disco dinamico di Windows (LDM): i suoi volumi qui non si leggono."
+
+msgid "Apple APFS: not read here."
+msgstr "Apple APFS: qui non si legge."
+
+msgid "A member of a ZFS pool."
+msgstr "Un membro di un pool ZFS."
+
+msgid "A Ceph partition."
+msgstr "Una partizione Ceph."
+
+msgid "A ChromeOS kernel: no filesystem."
+msgstr "Un kernel di ChromeOS: nessun filesystem."
