@@ -141,6 +141,11 @@ make linux-check  # installed and started in clean Fedora and Arch
   which other tools share: that checkout is needed beside this one.
   `tests/lab/other-linux.sh fedora|arch` runs the same checks in a machine
   of Fedora or of Arch, with the packages installed there.
+  `tests/lab/real-disks.sh fedora|arch SOURCE TARGET` does it on two real
+  disks, empty ones, named as in `/dev/disk/by-id`: **both are wiped**.
+  The machines are made again from nothing by these same commands (the
+  images of Fedora and Arch are downloaded): nothing in `~/.cache` is to
+  be kept.
 - `tests/gui-drive.c` drives the same window from the command line with the
   real tool: for a virtual machine made for it, with disks to throw away.
 
