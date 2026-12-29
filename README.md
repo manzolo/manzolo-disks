@@ -94,8 +94,10 @@ its version, so the two cannot be out of step. The tool alone, for the
 terminal, is the package `manzolo-disk-clone`.
 
 On Debian and Ubuntu it is used every day. On Fedora and Arch it has been
-tried in virtual machines only (`tests/lab/other-linux.sh`), not on a
-computer. On Arch the tools of each filesystem are optional dependencies:
+tried in virtual machines: the window with the mouse (the whole battery of
+`tests/vm`, on Fedora with SELinux enforcing), the tool on virtual disks
+(`tests/lab/other-linux.sh`) and on two real SSDs handed to those machines.
+It has not yet started on a computer that runs Fedora or Arch. On Arch the tools of each filesystem are optional dependencies:
 `pacman` lists them, and those of the filesystems to copy are to be
 installed (`ntfs-3g` and `ntfsprogs`, `xfsprogs`, `btrfs-progs`, `dosfstools`,
 `exfatprogs`).
@@ -127,7 +129,8 @@ make linux-check  # installed and started in clean Fedora and Arch
   that are nowhere: **none of them reads or writes a disk**.
 - `tests/vm/`: the battery, with a real mouse, the real tool and disks that are
   written for real, in virtual machines that are thrown away
-  ([what it tries](tests/vm/BATTERY.md)).
+  ([what it tries](tests/vm/BATTERY.md)): `tests/vm/run.sh` takes the package
+  of Debian, of Fedora or of Arch, and runs in a machine of that system.
 - `tests/tool/`: the tool with every command that writes replaced: the disk
   of the system is never a target, an operation stops at its first failure,
   the table of partitions is copied as it is.

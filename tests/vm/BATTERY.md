@@ -12,6 +12,12 @@ tests/vm/run.sh prepare                                   # once; needs the lab 
 tests/vm/run.sh dist/manzolo-disks_X_amd64.deb "language menus" "disks" "parts tables" "images" "answers" "world mounts" "odd"
 ```
 
+The same on Fedora and on Arch: `tests/vm/run.sh prepare fedora` (or `arch`, after a first
+`tests/lab/other-linux.sh` of that system, which makes the machine it starts from), then the `.rpm` or the
+`.pkg.tar.zst` in place of the `.deb`. There the tool is in `/usr/bin`, and `pkexec` is tried with only
+our action allowed: it works only if the window tells it the right path. With SELinux on, the session
+takes the bus systemd keeps for the user: the one of `dbus-run-session` may not start the screen reader.
+
 One machine for each argument, three at a time: about fifteen minutes for everything. `hand.py` is the
 hand and the eye (xdotool; AT-SPI only to read), `battery.py` the scenarios.
 
