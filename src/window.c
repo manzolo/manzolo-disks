@@ -19,6 +19,7 @@ typedef struct {
   GtkWidget *nothing_label;
   GtkWidget *header;        /* the bar at the top */
   GtkWidget *forget;        /* its button that calls a copy off */
+  GtkWidget *eject;         /* the button for a disk that can be unplugged, shown when one is chosen */
   guint      rebuild;       /* the window is about to be made again: or 0 */
   GPtrArray *disks;         /* of MdDisk, or NULL before the first reading */
   GtkWidget *menu;          /* the one of the right button, open or not */
@@ -341,6 +342,7 @@ update_actions (Window *w)
         G_SIMPLE_ACTION (g_action_map_lookup_action (G_ACTION_MAP (w->window), all[i].name)),
         all[i].enabled);
   gtk_widget_set_visible (w->forget, copied);
+  gtk_widget_set_visible (w->eject, disk != NULL && can_be_unplugged (disk));
 }
 
 /* What is chosen now, written down. */
@@ -3005,6 +3007,14 @@ build (Window *w)
                                bar_menu ("md-menu-disk", "drive-multidisk-symbolic", _("Disk"),
                                          _("What can be done with the disk that is chosen"),
                                          menu));
+
+    w->eject = bar_button ("media-eject-symbolic", _("Eject"),
+                           _("Unmount the disk that is chosen and disconnect it: then it can be unplugged"),
+                           "win.eject");
+    gtk_widget_set_name (w->eject, "md-eject");
+    gtk_widget_set_no_show_all (w->eject, TRUE);
+    gtk_widget_show_all (gtk_bin_get_child (GTK_BIN (w->eject)));
+    gtk_header_bar_pack_start (GTK_HEADER_BAR (header), w->eject);
 
     menu = g_menu_new ();
     g_menu_append (menu, _("Image to image…"), "win.convert");

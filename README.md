@@ -58,7 +58,8 @@ filled for what is in use in it, the space of no partition left empty.
 - **Mount, unmount, disconnect.** A right click on a partition mounts it or
   unmounts it; on a disk, *Unmount and disconnect* unmounts all of it and
   switches it off, for it to be unplugged: only a USB disk, not one that is
-  inside the computer. This is done by udisks, as
+  inside the computer. When such a disk is chosen the bar has a button for
+  it, *Eject*. This is done by udisks, as
   the file manager does. A disk with something mounted is never changed:
   unmount first.
 - **Disk to image**: QCOW2, VHD, VMDK, VDI, RAW; only what is in use, or
@@ -77,12 +78,12 @@ can be stopped.
 ## Install
 
 ```bash
-sudo apt install ./manzolo-disks_3.0.0_amd64.deb ./manzolo-disk-clone_3.0.0_all.deb
+sudo apt install ./manzolo-disks_3.1.0_amd64.deb ./manzolo-disk-clone_3.1.0_all.deb
 ```
 
 Two packages of the same version: the window asks for the tool of exactly
 its version, so the two cannot be out of step. The tool alone, for the
-terminal: `sudo apt install ./manzolo-disk-clone_3.0.0_all.deb`.
+terminal: `sudo apt install ./manzolo-disk-clone_3.1.0_all.deb`.
 
 Reading and writing whole disks takes the rights of the administrator: the
 program asks for them through `pkexec` (or `sudo`, where it asks nothing, as

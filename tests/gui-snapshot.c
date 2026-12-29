@@ -735,13 +735,16 @@ tick (gpointer data)
       if (!idle () || ticks_in_step < 6)
         break;
       CHECK (md_window_select (window, "/dev/nvme0n1"));
-      CHECK (!enabled ("eject"));
+      CHECK (!enabled ("eject") && !gtk_widget_get_visible (in_bar ("md-eject")));
       /* nor one inside the computer, though the system is not on it */
       CHECK (md_window_select (window, "/dev/sda"));
-      CHECK (!enabled ("eject"));
+      CHECK (!enabled ("eject") && !gtk_widget_get_visible (in_bar ("md-eject")));
       CHECK (md_window_select (window, "/dev/sdc"));
       CHECK (enabled ("eject") && !enabled ("mount") && !enabled ("delete-partition"));
-      activate ("eject");
+      /* a disk that can be unplugged has its button in the bar, and that is what is pressed */
+      CHECK (gtk_widget_get_visible (in_bar ("md-eject")));
+      shot (window, "25-eject-button.png");
+      gtk_button_clicked (GTK_BUTTON (in_bar ("md-eject")));
       next ();
       break;
     case 59:

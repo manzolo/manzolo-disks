@@ -540,6 +540,12 @@ msgstr "Annulla la copia"
 msgid "Cancel copy"
 msgstr "Annulla copia"
 
+msgid "Eject"
+msgstr "Espelli"
+
+msgid "Unmount the disk that is chosen and disconnect it: then it can be unplugged"
+msgstr "Smonta il disco scelto e lo scollega: poi si può staccare"
+
 msgid "Forget what was copied: nothing was written yet (Esc)"
 msgstr "Dimentica quello che è stato copiato: non è ancora stato scritto niente (Esc)"
 
